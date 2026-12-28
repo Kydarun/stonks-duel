@@ -101,7 +101,7 @@ func _build_ui() -> void:
 	_peeking_title.position = Vector2(22, 26)
 	_peeking_title.size = Vector2(120, 32)
 	peek_card.add_child(_peeking_title)
-	var peek_sub := UIStyleFactory.make_label("ASSET", 14, Color("#8899B0"), false)
+	var peek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false)
 	peek_sub.position = Vector2(24, 62)
 	peek_sub.size = Vector2(100, 24)
 	peek_card.add_child(peek_sub)
@@ -143,7 +143,7 @@ func _build_ui() -> void:
 	)
 	card.add_child(_canvas)
 
-	_status_banner = UIStyleFactory.make_label("", 15, Color("#FF6B8A"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	_status_banner = UIStyleFactory.make_label("", 17, Color("#FF6B8A"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	_status_banner.position = Vector2(140, 218)
 	_status_banner.size = Vector2(488, 30)
 	_status_banner.visible = false
@@ -318,6 +318,6 @@ func _refresh_ui() -> void:
 			UIStyleFactory.neon_outline_button(bg, border, 8, 2, 0.25),
 			UIStyleFactory.neon_outline_button(bg.lightened(0.08), border, 8, 4, 0.65),
 			txt,
-			14,
+			15,
 			false
 		)

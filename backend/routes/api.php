@@ -25,6 +25,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
     Route::get('/me', [UserController::class, 'me']);
+    Route::patch('/me', [UserController::class, 'update']);
     Route::get('/user/matches', [UserController::class, 'matches']);
 
     Route::post('/matchmaking/join', [MatchmakingController::class, 'join']);

@@ -10,8 +10,12 @@ const ICON_TAB_STATS := preload("res://assets/ui/icons/tab_stats.png")
 const ICON_TAB_DUEL := preload("res://assets/ui/icons/tab_duel.png")
 const ICON_TAB_RANKS := preload("res://assets/ui/icons/tab_ranks.png")
 const ICON_LOCK := preload("res://assets/ui/icons/lock_icon.png")
+const AVATAR_BULL := preload("res://assets/ui/avatars/avatar_bull_runner.png")
+const AVATAR_BEAR := preload("res://assets/ui/avatars/avatar_bear_raider.png")
 
 var _name_lbl: Label
+var _lvl_lbl: Label
+var _avatar_rect: TextureRect
 var _coin_lbl: Label
 var _gem_lbl: Label
 var _trophy_lbl: Label
@@ -162,9 +166,19 @@ func _create_guest_session() -> void:
 	)
 
 
+func _avatar_texture(avatar_key: String) -> Texture2D:
+	if avatar_key == "avatar_bear_raider":
+		return AVATAR_BEAR
+	return AVATAR_BULL
+
+
 func _refresh_profile() -> void:
 	if _name_lbl != null:
 		_name_lbl.text = GameStateManager.player_name
+	if _lvl_lbl != null:
+		_lvl_lbl.text = "LVL %d" % GameStateManager.player_level
+	if _avatar_rect != null:
+		_avatar_rect.texture = _avatar_texture(GameStateManager.player_avatar)
 	if _coin_lbl != null:
 		_coin_lbl.text = UIStyleFactory.format_int_commas(GameStateManager.coins)
 	if _gem_lbl != null:
@@ -407,6 +421,159 @@ func _show_ranks_modal() -> void:
 	)
 
 
+func _show_profile_modal() -> void:
+	var panel := _make_modal("EDIT PROFILE", 560.0)
+	var selected_avatar := GameStateManager.player_avatar
+
+	var nl := UIStyleFactory.make_label("DISPLAY NAME", 16, Color("#9BB0C6"), true)
+	nl.position = Vector2(40, 98)
+	nl.size = Vector2(360, 26)
+	panel.add_child(nl)
+
+	var name_edit := LineEdit.new()
+	name_edit.text = GameStateManager.player_name
+	name_edit.max_length = 32
+	name_edit.position = Vector2(40, 130)
+	name_edit.size = Vector2(560, 52)
+	name_edit.add_theme_font_override("font", UIStyleFactory.mono_font())
+	name_edit.add_theme_font_size_override("font_size", 20)
+	panel.add_child(name_edit)
+
+	var al := UIStyleFactory.make_label("PROFILE IMAGE", 16, Color("#9BB0C6"), true)
+	al.position = Vector2(40, 204)
+	al.size = Vector2(360, 26)
+	panel.add_child(al)
+
+	var bull_btn := Button.new()
+	bull_btn.position = Vector2(110, 240)
+	bull_btn.size = Vector2(170, 140)
+	bull_btn.text = ""
+	panel.add_child(bull_btn)
+
+	var bull_img := TextureRect.new()
+	bull_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bull_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bull_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bull_img.texture = AVATAR_BULL
+	bull_img.position = Vector2(39, 12)
+	bull_img.size = Vector2(92, 92)
+	bull_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bull_btn.add_child(bull_img)
+
+	var bull_lbl := UIStyleFactory.make_label("BULL", 15, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	bull_lbl.position = Vector2(8, 108)
+	bull_lbl.size = Vector2(154, 24)
+	bull_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bull_btn.add_child(bull_lbl)
+
+	var bear_btn := Button.new()
+	bear_btn.position = Vector2(360, 240)
+	bear_btn.size = Vector2(170, 140)
+	bear_btn.text = ""
+	panel.add_child(bear_btn)
+
+	var bear_img := TextureRect.new()
+	bear_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bear_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	bear_img.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	bear_img.texture = AVATAR_BEAR
+	bear_img.position = Vector2(39, 12)
+	bear_img.size = Vector2(92, 92)
+	bear_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bear_btn.add_child(bear_img)
+
+	var bear_lbl := UIStyleFactory.make_label("BEAR", 15, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	bear_lbl.position = Vector2(8, 108)
+	bear_lbl.size = Vector2(154, 24)
+	bear_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bear_btn.add_child(bear_lbl)
+
+	var refresh_choice := func(sel: String) -> void:
+		var bull_sel := (sel == "avatar_bull_runner")
+		UIStyleFactory.apply_arcade_button(
+			bull_btn,
+			UIStyleFactory.neon_outline_button(Color("#0E2A33") if bull_sel else Color("#141C2B"), Color("#3BF5FF") if bull_sel else Color("#3E5066"), 14, 6, 0.55 if bull_sel else 0.15),
+			UIStyleFactory.neon_outline_button(Color("#0E2A33"), Color("#3BF5FF"), 14, 3, 0.25),
+			UIStyleFactory.neon_outline_button(Color("#163844"), Color("#6BF8FF"), 14, 6, 0.65),
+			Color.WHITE,
+			15
+		)
+		UIStyleFactory.apply_arcade_button(
+			bear_btn,
+			UIStyleFactory.neon_outline_button(Color("#26122E") if not bull_sel else Color("#141C2B"), Color("#F038B8") if not bull_sel else Color("#3E5066"), 14, 6, 0.55 if not bull_sel else 0.15),
+			UIStyleFactory.neon_outline_button(Color("#26122E"), Color("#F038B8"), 14, 3, 0.25),
+			UIStyleFactory.neon_outline_button(Color("#361842"), Color("#FF7AD9"), 14, 6, 0.65),
+			Color.WHITE,
+			15
+		)
+	refresh_choice.call(selected_avatar)
+
+	bull_btn.pressed.connect(func() -> void:
+		selected_avatar = "avatar_bull_runner"
+		refresh_choice.call(selected_avatar)
+	)
+	bear_btn.pressed.connect(func() -> void:
+		selected_avatar = "avatar_bear_raider"
+		refresh_choice.call(selected_avatar)
+	)
+
+	var err_lbl := UIStyleFactory.make_label("", 16, Color("#FF6B8A"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	err_lbl.position = Vector2(40, 392)
+	err_lbl.size = Vector2(560, 28)
+	panel.add_child(err_lbl)
+
+	var save_btn := Button.new()
+	save_btn.position = Vector2(40, 424)
+	save_btn.size = Vector2(270, 60)
+	save_btn.text = "SAVE"
+	UIStyleFactory.apply_arcade_button(
+		save_btn,
+		UIStyleFactory.solid_arcade_button(Color("#00C86B"), Color("#00743D"), Color("#005C30"), 12, 7, 0.5),
+		UIStyleFactory.solid_arcade_button(Color("#00A859"), Color("#005C30"), Color("#004222"), 12, 3, 0.25),
+		UIStyleFactory.solid_arcade_button(Color("#0AE07D"), Color("#008245"), Color("#005C30"), 12, 7, 0.65),
+		Color.WHITE,
+		17
+	)
+	save_btn.pressed.connect(func() -> void:
+		var new_name := name_edit.text.strip_edges()
+		if new_name.length() < 2:
+			err_lbl.text = "Name must be at least 2 characters."
+			return
+		save_btn.disabled = true
+		var fields := {"name": new_name, "avatar": selected_avatar}
+		if GameStateManager.auth_token.is_empty():
+			GameStateManager.player_name = new_name
+			GameStateManager.player_avatar = selected_avatar
+			GameStateManager.profile_updated.emit()
+			_close_overlay()
+			return
+		NetworkManager.update_profile(fields, func(ok: bool, _code: int, payload: Dictionary) -> void:
+			save_btn.disabled = false
+			if ok:
+				GameStateManager.apply_profile_payload(payload)
+				_close_overlay()
+			else:
+				err_lbl.text = str(payload.get("message", "Could not update profile."))
+		)
+	)
+	panel.add_child(save_btn)
+
+	var cancel_btn := Button.new()
+	cancel_btn.position = Vector2(330, 424)
+	cancel_btn.size = Vector2(270, 60)
+	cancel_btn.text = "CANCEL"
+	UIStyleFactory.apply_arcade_button(
+		cancel_btn,
+		UIStyleFactory.neon_outline_button(Color("#1A2436"), Color("#567090"), 12, 6, 0.35),
+		UIStyleFactory.neon_outline_button(Color("#111926"), Color("#445B78"), 12, 3, 0.2),
+		UIStyleFactory.neon_outline_button(Color("#243248"), Color("#7A98BC"), 12, 6, 0.5),
+		Color.WHITE,
+		16
+	)
+	cancel_btn.pressed.connect(_close_overlay)
+	panel.add_child(cancel_btn)
+
+
 func _show_settings_modal() -> void:
 	var panel := _make_modal("SETTINGS", 590.0)
 	var status_txt := "ONLINE" if GameStateManager.backend_online else "OFFLINE (LOCAL SIM)"
@@ -448,7 +615,7 @@ func _show_settings_modal() -> void:
 	)
 	panel.add_child(auth_btn)
 
-	var url_lbl := UIStyleFactory.make_label("API URL", 14, Color("#9BB0C6"), true)
+	var url_lbl := UIStyleFactory.make_label("API URL", 16, Color("#9BB0C6"), true)
 	url_lbl.position = Vector2(40, 250)
 	url_lbl.size = Vector2(200, 26)
 	panel.add_child(url_lbl)
@@ -541,7 +708,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 	var y := 166.0
 	var name_edit: LineEdit = null
 	if is_reg:
-		var nl := UIStyleFactory.make_label("USERNAME", 13, Color("#9BB0C6"), true)
+		var nl := UIStyleFactory.make_label("USERNAME", 16, Color("#9BB0C6"), true)
 		nl.position = Vector2(40, y)
 		nl.size = Vector2(300, 24)
 		panel.add_child(nl)
@@ -554,7 +721,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 		panel.add_child(name_edit)
 		y += 86.0
 
-	var el := UIStyleFactory.make_label("EMAIL", 13, Color("#9BB0C6"), true)
+	var el := UIStyleFactory.make_label("EMAIL", 16, Color("#9BB0C6"), true)
 	el.position = Vector2(40, y)
 	el.size = Vector2(300, 24)
 	panel.add_child(el)
@@ -567,7 +734,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 	panel.add_child(email_edit)
 	y += 86.0
 
-	var pl := UIStyleFactory.make_label("PASSWORD", 13, Color("#9BB0C6"), true)
+	var pl := UIStyleFactory.make_label("PASSWORD", 16, Color("#9BB0C6"), true)
 	pl.position = Vector2(40, y)
 	pl.size = Vector2(300, 24)
 	panel.add_child(pl)
@@ -581,7 +748,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 	panel.add_child(pass_edit)
 	y += 86.0
 
-	var err_lbl := UIStyleFactory.make_label("", 14, Color("#FF6B8A"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var err_lbl := UIStyleFactory.make_label("", 16, Color("#FF6B8A"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	err_lbl.position = Vector2(40, y - 4)
 	err_lbl.size = Vector2(560, 28)
 	panel.add_child(err_lbl)
@@ -676,20 +843,40 @@ func _build_ui() -> void:
 	)
 	add_child(top_bar)
 
-	var bull_circle := BullCircleIcon.new()
-	bull_circle.position = Vector2(16, 12)
-	bull_circle.size = Vector2(84, 84)
-	top_bar.add_child(bull_circle)
+	var av_frame := UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0E1826"), Color("#3BF5FF"), 2, 14, 0.45, 8),
+		Vector2(16, 12),
+		Vector2(84, 84)
+	)
+	av_frame.clip_contents = true
+	top_bar.add_child(av_frame)
+
+	_avatar_rect = TextureRect.new()
+	_avatar_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_avatar_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_avatar_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_avatar_rect.texture = _avatar_texture(GameStateManager.player_avatar)
+	_avatar_rect.position = Vector2(5, 5)
+	_avatar_rect.size = Vector2(74, 74)
+	av_frame.add_child(_avatar_rect)
 
 	_name_lbl = UIStyleFactory.make_label(GameStateManager.player_name, 19, Color("#F2F6FC"), true)
-	_name_lbl.position = Vector2(118, 22)
-	_name_lbl.size = Vector2(320, 32)
+	_name_lbl.position = Vector2(118, 20)
+	_name_lbl.size = Vector2(340, 32)
 	top_bar.add_child(_name_lbl)
 
-	var lvl_lbl := UIStyleFactory.make_label("LVL %d" % GameStateManager.player_level, 16, Color("#9BB0C6"), true)
-	lvl_lbl.position = Vector2(118, 56)
-	lvl_lbl.size = Vector2(160, 28)
-	top_bar.add_child(lvl_lbl)
+	_lvl_lbl = UIStyleFactory.make_label("LVL %d" % GameStateManager.player_level, 18, Color("#9BB0C6"), true)
+	_lvl_lbl.position = Vector2(118, 56)
+	_lvl_lbl.size = Vector2(180, 28)
+	top_bar.add_child(_lvl_lbl)
+
+	var profile_hit := Button.new()
+	profile_hit.flat = true
+	profile_hit.position = Vector2(12, 8)
+	profile_hit.size = Vector2(440, 92)
+	profile_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	profile_hit.pressed.connect(_show_profile_modal)
+	top_bar.add_child(profile_hit)
 
 	var coin_icon := TextureRect.new()
 	coin_icon.texture = ICON_COIN
@@ -778,15 +965,15 @@ func _build_ui() -> void:
 	season_lbl.size = Vector2(276, 32)
 	rank_card.add_child(season_lbl)
 
-	_tier_lbl = UIStyleFactory.make_label("GOLD\nEXCHANGE", 11, Color("#FFD54F"), true, HORIZONTAL_ALIGNMENT_CENTER)
-	_tier_lbl.position = Vector2(16, 92)
-	_tier_lbl.size = Vector2(114, 42)
+	_tier_lbl = UIStyleFactory.make_label(GameStateManager.rank_tier.replace(" ", "\n"), 13, Color("#FFD54F"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	_tier_lbl.position = Vector2(12, 88)
+	_tier_lbl.size = Vector2(138, 48)
 	rank_card.add_child(_tier_lbl)
 
 	_tier_bar = GradientProgressBar.new()
 	_tier_bar.progress = GameStateManager.get_tier_progress()
-	_tier_bar.position = Vector2(138, 98)
-	_tier_bar.size = Vector2(558, 30)
+	_tier_bar.position = Vector2(158, 98)
+	_tier_bar.size = Vector2(538, 30)
 	rank_card.add_child(_tier_bar)
 
 	# 3. ACTION BUTTONS DOCK
@@ -876,9 +1063,9 @@ func _build_ui() -> void:
 	key_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	priv_btn.add_child(key_tex)
 
-	var priv_lbl := UIStyleFactory.make_label("PRIVATE\nROOM", 13, Color("#F0F4FA"), true, HORIZONTAL_ALIGNMENT_CENTER)
-	priv_lbl.position = Vector2(10, 74)
-	priv_lbl.size = Vector2(160, 44)
+	var priv_lbl := UIStyleFactory.make_label("PRIVATE\nROOM", 15, Color("#F0F4FA"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	priv_lbl.position = Vector2(8, 72)
+	priv_lbl.size = Vector2(164, 48)
 	priv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	priv_btn.add_child(priv_lbl)
 

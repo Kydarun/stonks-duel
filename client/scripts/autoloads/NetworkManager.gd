@@ -150,6 +150,10 @@ func fetch_profile(on_done: Callable = Callable()) -> void:
 	request_json("/me", HTTPClient.METHOD_GET, {}, on_done)
 
 
+func update_profile(fields: Dictionary, on_done: Callable = Callable()) -> void:
+	request_json("/me", HTTPClient.METHOD_PATCH, fields, on_done)
+
+
 func fetch_config(on_done: Callable = Callable()) -> void:
 	request_json("/config", HTTPClient.METHOD_GET, {}, on_done)
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\UpdateProfileRequest;
 use App\Http\Resources\MatchResource;
 use App\Http\Resources\UserResource;
 use App\Models\GameMatch;
@@ -14,6 +15,15 @@ class UserController extends Controller
     public function me(Request $request): UserResource
     {
         return new UserResource($request->user());
+    }
+
+    public function update(UpdateProfileRequest $request): UserResource
+    {
+        $user = $request->user();
+        $user->fill($request->validated());
+        $user->save();
+
+        return new UserResource($user->fresh());
     }
 
     public function matches(Request $request): AnonymousResourceCollection

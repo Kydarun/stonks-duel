@@ -110,11 +110,12 @@ var google_auth_enabled: bool = false
 var google_client_id: String = ""
 
 var current_state: MatchState = MatchState.IDLE
-var player_name: String = "BULL_RUNNER"
+var player_name: String = "PLAYER"
+var player_avatar: String = "avatar_bull_runner"
 var user_id: String = ""
 var opponent_name: String = "BEAR_RAIDER"
-var player_level: int = 4
-var player_xp_pct: int = 85
+var player_level: int = 1
+var player_xp_pct: int = 0
 var coins: int = 0
 var gems: int = 0
 var trophies: int = 0
@@ -254,6 +255,12 @@ func apply_profile_payload(payload: Dictionary) -> void:
 		user_id = str(data["id"])
 	if data.has("name"):
 		player_name = str(data["name"])
+	if data.has("avatar") and not str(data["avatar"]).is_empty():
+		player_avatar = str(data["avatar"])
+	if data.has("level"):
+		player_level = maxi(1, int(data["level"]))
+	if data.has("xp"):
+		player_xp_pct = clampi(int(data["xp"]) % 100, 0, 100)
 	if data.has("email"):
 		user_email = str(data["email"])
 	if data.has("is_guest"):

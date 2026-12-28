@@ -203,7 +203,7 @@ func _build_ui() -> void:
 	)
 	p1_card.add_child(p1_av_frame)
 	var p1_av := TextureRect.new()
-	p1_av.texture = AVATAR_BULL
+	p1_av.texture = AVATAR_BEAR if GameStateManager.player_avatar == "avatar_bear_raider" else AVATAR_BULL
 	p1_av.position = Vector2(6, 6)
 	p1_av.size = Vector2(156, 156)
 	p1_av.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

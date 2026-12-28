@@ -24,6 +24,8 @@ class DatabaseSeeder extends Seeder
                 'coins' => 2450,
                 'gems' => 120,
                 'trophies' => 1250,
+                'level' => 4,
+                'xp' => 85,
                 'is_guest' => false,
             ]
         );

@@ -26,6 +26,8 @@ class AuthController extends Controller
             'coins' => 0,
             'gems' => 0,
             'trophies' => 0,
+            'level' => 1,
+            'xp' => 0,
             'is_guest' => true,
         ]);
 
@@ -68,6 +70,8 @@ class AuthController extends Controller
             'coins' => 0,
             'gems' => 0,
             'trophies' => 0,
+            'level' => 1,
+            'xp' => 0,
             'is_guest' => false,
         ]);
 

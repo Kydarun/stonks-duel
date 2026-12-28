@@ -150,7 +150,7 @@ func _build_ui() -> void:
 		Vector2(138, 128)
 	)
 	add_child(p1_box)
-	var p1_tag := UIStyleFactory.make_label("P1", 12, UIStyleFactory.COL_CYAN, true)
+	var p1_tag := UIStyleFactory.make_label("P1", 14, UIStyleFactory.COL_CYAN, true)
 	p1_tag.position = Vector2(12, 8)
 	p1_tag.size = Vector2(36, 18)
 	p1_box.add_child(p1_tag)
@@ -166,7 +166,7 @@ func _build_ui() -> void:
 		Vector2(138, 128)
 	)
 	add_child(p2_box)
-	var p2_tag := UIStyleFactory.make_label("P2", 12, UIStyleFactory.COL_MAGENTA, true, HORIZONTAL_ALIGNMENT_RIGHT)
+	var p2_tag := UIStyleFactory.make_label("P2", 14, UIStyleFactory.COL_MAGENTA, true, HORIZONTAL_ALIGNMENT_RIGHT)
 	p2_tag.position = Vector2(90, 8)
 	p2_tag.size = Vector2(36, 18)
 	p2_box.add_child(p2_tag)
@@ -188,7 +188,7 @@ func _build_ui() -> void:
 	var p1_final_nav := GameStateManager.p1_nav
 	var p2_final_nav := GameStateManager.p2_nav
 
-	var p1_name := UIStyleFactory.make_label("P1 - " + GameStateManager.player_name, 16, Color("#77D4FF"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var p1_name := UIStyleFactory.make_label("P1 - " + GameStateManager.player_name, 17, Color("#77D4FF"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	p1_name.position = Vector2(36, 392)
 	p1_name.size = Vector2(270, 26)
 	add_child(p1_name)
@@ -243,7 +243,7 @@ func _build_ui() -> void:
 	sc_r.size = Vector2(38, 44)
 	score_pill.add_child(sc_r)
 
-	var p2_name := UIStyleFactory.make_label("P2 - " + GameStateManager.opponent_name, 16, Color("#FF8098"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var p2_name := UIStyleFactory.make_label("P2 - " + GameStateManager.opponent_name, 17, Color("#FF8098"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	p2_name.position = Vector2(462, 392)
 	p2_name.size = Vector2(270, 26)
 	add_child(p2_name)
@@ -383,7 +383,7 @@ func _build_ui() -> void:
 	xp_bar.size = Vector2(618, 40)
 	add_child(xp_bar)
 
-	var xp_lbl := UIStyleFactory.make_label("LVL %d: %d%%" % [GameStateManager.player_level, GameStateManager.player_xp_pct], 17, Color("#0E1726"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	var xp_lbl := UIStyleFactory.make_label("LVL %d: %d%%" % [GameStateManager.player_level, GameStateManager.player_xp_pct], 18, Color("#0E1726"), true, HORIZONTAL_ALIGNMENT_CENTER)
 	xp_lbl.position = Vector2(46, 1084)
 	xp_lbl.size = Vector2(560, 40)
 	add_child(xp_lbl)

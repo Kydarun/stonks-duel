@@ -159,4 +159,32 @@ class AuthControllerTest extends TestCase
             'is_guest' => false,
         ]);
     }
+
+    public function test_new_guest_starts_at_level_one_and_can_update_profile(): void
+    {
+        $guestRes = $this->postJson('/api/auth/guest')
+            ->assertStatus(201)
+            ->assertJsonPath('user.level', 1)
+            ->assertJsonPath('user.xp', 0)
+            ->assertJsonPath('user.coins', 0)
+            ->assertJsonPath('user.gems', 0)
+            ->assertJsonPath('user.trophies', 0);
+
+        $token = $guestRes->json('token');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->patchJson('/api/me', [
+                'name' => 'BearKing',
+                'avatar' => 'avatar_bear_raider',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'BearKing')
+            ->assertJsonPath('data.avatar', 'avatar_bear_raider');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->patchJson('/api/me', [
+                'avatar' => 'invalid_avatar',
+            ])
+            ->assertStatus(422);
+    }
 }

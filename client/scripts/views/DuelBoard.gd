@@ -135,7 +135,7 @@ func _build_ui() -> void:
 	_peeking_title.position = Vector2(22, 26)
 	_peeking_title.size = Vector2(120, 32)
 	peek_card.add_child(_peeking_title)
-	var peek_sub := UIStyleFactory.make_label("ASSET", 14, Color("#8899B0"), false)
+	var peek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false)
 	peek_sub.position = Vector2(24, 62)
 	peek_sub.size = Vector2(100, 24)
 	peek_card.add_child(peek_sub)
@@ -162,12 +162,12 @@ func _build_ui() -> void:
 	_title_lbl.size = Vector2(452, 34)
 	card.add_child(_title_lbl)
 
-	var p_hdr := UIStyleFactory.make_label("PRICE", 16, Color("#DCE6F5"), false)
+	var p_hdr := UIStyleFactory.make_label("PRICE", 17, Color("#DCE6F5"), false)
 	p_hdr.position = Vector2(26, 86)
 	p_hdr.size = Vector2(120, 24)
 	card.add_child(p_hdr)
 
-	var chg_hdr := UIStyleFactory.make_label("24H CHG", 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var chg_hdr := UIStyleFactory.make_label("24H CHG", 17, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
 	chg_hdr.position = Vector2(316, 86)
 	chg_hdr.size = Vector2(146, 24)
 	card.add_child(chg_hdr)
@@ -202,12 +202,12 @@ func _build_ui() -> void:
 	_chg_bot_lbl.size = Vector2(138, 32)
 	card.add_child(_chg_bot_lbl)
 
-	var t_start := UIStyleFactory.make_label("9:30", 15, Color("#DCE6F5"), false)
+	var t_start := UIStyleFactory.make_label("9:30", 17, Color("#DCE6F5"), false)
 	t_start.position = Vector2(26, 582)
 	t_start.size = Vector2(80, 24)
 	card.add_child(t_start)
 
-	var t_end := UIStyleFactory.make_label("16:00", 15, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var t_end := UIStyleFactory.make_label("16:00", 17, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
 	t_end.position = Vector2(382, 582)
 	t_end.size = Vector2(80, 24)
 	card.add_child(t_end)
