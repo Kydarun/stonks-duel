@@ -13,7 +13,19 @@ var _chart: ChartRenderer2D
 var _slider: SteppedSlider
 var _chip_buttons: Array[Button] = []
 var _chip_val_labels: Array[Label] = []
-var _peeking_title: Label
+var _card: Panel
+var _left_peek_card: Panel
+var _left_peek_title: Label
+var _left_peek_bot: Label
+var _left_peek_chart: ChartRenderer2D
+var _right_peek_card: Panel
+var _right_peek_title: Label
+var _right_peek_bot: Label
+var _right_peek_chart: ChartRenderer2D
+
+var _drag_active: bool = false
+var _drag_start_x: float = 0.0
+var _card_base_x: float = 140.0
 
 var _turn_timer: float = 30.0
 var _locking: bool = false
@@ -161,36 +173,83 @@ func _build_ui() -> void:
 	_top_bar.size = Vector2(768, 200)
 	add_child(_top_bar)
 
-	var peek_card := UIStyleFactory.make_panel(
+	# Left peeking card (previous asset, visible when idx > 0)
+	_left_peek_card = UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0E0B1A"), Color("#E632A8"), 3, 18, 0.45, 10),
+		Vector2(-112, 290),
+		Vector2(220, 560)
+	)
+	add_child(_left_peek_card)
+	_left_peek_title = UIStyleFactory.make_label("BTC", 22, Color("#DCE6F5"), true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_left_peek_title.position = Vector2(78, 26)
+	_left_peek_title.size = Vector2(120, 32)
+	_left_peek_card.add_child(_left_peek_title)
+	var lpeek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	lpeek_sub.position = Vector2(96, 62)
+	lpeek_sub.size = Vector2(100, 24)
+	_left_peek_card.add_child(lpeek_sub)
+	_left_peek_chart = ChartRenderer2D.new()
+	_left_peek_chart.is_peeking = true
+	_left_peek_chart.accent_color = Color("#E632A8")
+	_left_peek_chart.position = Vector2(18, 120)
+	_left_peek_chart.size = Vector2(180, 340)
+	_left_peek_card.add_child(_left_peek_chart)
+	_left_peek_bot = UIStyleFactory.make_label("BTC", 28, Color("#E632A8"), true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_left_peek_bot.position = Vector2(78, 488)
+	_left_peek_bot.size = Vector2(120, 40)
+	_left_peek_card.add_child(_left_peek_bot)
+	var lpeek_hit := Button.new()
+	lpeek_hit.flat = true
+	lpeek_hit.size = Vector2(220, 560)
+	lpeek_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	lpeek_hit.pressed.connect(func() -> void:
+		if GameStateManager.active_asset_index > 0:
+			GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
+	)
+	_left_peek_card.add_child(lpeek_hit)
+
+	# Right peeking card (next asset, visible when idx < 3)
+	_right_peek_card = UIStyleFactory.make_panel(
 		UIStyleFactory.glow_card(Color("#0E0B1A"), Color("#E632A8"), 3, 18, 0.45, 10),
 		Vector2(660, 290),
 		Vector2(220, 560)
 	)
-	add_child(peek_card)
-	_peeking_title = UIStyleFactory.make_label("TSL", 22, Color("#DCE6F5"), true)
-	_peeking_title.position = Vector2(22, 26)
-	_peeking_title.size = Vector2(120, 32)
-	peek_card.add_child(_peeking_title)
+	add_child(_right_peek_card)
+	_right_peek_title = UIStyleFactory.make_label("TSL", 22, Color("#DCE6F5"), true)
+	_right_peek_title.position = Vector2(22, 26)
+	_right_peek_title.size = Vector2(120, 32)
+	_right_peek_card.add_child(_right_peek_title)
 	var peek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false)
 	peek_sub.position = Vector2(24, 62)
 	peek_sub.size = Vector2(100, 24)
-	peek_card.add_child(peek_sub)
-	var peek_chart := ChartRenderer2D.new()
-	peek_chart.is_peeking = true
-	peek_chart.accent_color = Color("#E632A8")
-	peek_chart.position = Vector2(18, 120)
-	peek_chart.size = Vector2(180, 340)
-	peek_card.add_child(peek_chart)
-	var peek_bot := UIStyleFactory.make_label("TSL", 28, Color("#E632A8"), true)
-	peek_bot.position = Vector2(22, 488)
-	peek_bot.size = Vector2(120, 40)
-	peek_card.add_child(peek_bot)
+	_right_peek_card.add_child(peek_sub)
+	_right_peek_chart = ChartRenderer2D.new()
+	_right_peek_chart.is_peeking = true
+	_right_peek_chart.accent_color = Color("#E632A8")
+	_right_peek_chart.position = Vector2(18, 120)
+	_right_peek_chart.size = Vector2(180, 340)
+	_right_peek_card.add_child(_right_peek_chart)
+	_right_peek_bot = UIStyleFactory.make_label("TSL", 28, Color("#E632A8"), true)
+	_right_peek_bot.position = Vector2(22, 488)
+	_right_peek_bot.size = Vector2(120, 40)
+	_right_peek_card.add_child(_right_peek_bot)
+	var rpeek_hit := Button.new()
+	rpeek_hit.flat = true
+	rpeek_hit.size = Vector2(220, 560)
+	rpeek_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	rpeek_hit.pressed.connect(func() -> void:
+		if GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
+			GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
+	)
+	_right_peek_card.add_child(rpeek_hit)
 
 	var card := UIStyleFactory.make_panel(
 		UIStyleFactory.glow_card(Color("#0B1120"), Color("#4AF5FF"), 4, 20, 0.65, 16),
-		Vector2(140, 260),
+		Vector2(_card_base_x, 260),
 		Vector2(488, 622)
 	)
+	_card = card
+	_card.gui_input.connect(_on_card_gui_input)
 	add_child(card)
 
 	_title_lbl = UIStyleFactory.make_label("BTC/USD - ASSET 1/4", 19, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
@@ -221,6 +280,7 @@ func _build_ui() -> void:
 	_chart = ChartRenderer2D.new()
 	_chart.position = Vector2(26, 174)
 	_chart.size = Vector2(436, 332)
+	_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(_chart)
 
 	_price_bot_lbl = UIStyleFactory.make_label("$64,200.00", 26, Color("#4CF7FF"), true)
@@ -355,11 +415,71 @@ func _build_ui() -> void:
 	add_child(_timer_lbl)
 
 
+func _on_card_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_drag_active = true
+			_drag_start_x = event.global_position.x
+		elif _drag_active:
+			_drag_active = false
+			var dx := event.global_position.x - _drag_start_x
+			if dx < -55.0 and GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
+				GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
+			elif dx > 55.0 and GameStateManager.active_asset_index > 0:
+				GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
+			_snap_card_back()
+	elif event is InputEventMouseMotion and _drag_active and _card != null:
+		var dx := event.global_position.x - _drag_start_x
+		_card.position.x = _card_base_x + clampf(dx * 0.45, -75.0, 75.0)
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			_drag_active = true
+			_drag_start_x = event.position.x
+		elif _drag_active:
+			_drag_active = false
+			var dx := event.position.x - _drag_start_x
+			if dx < -55.0 and GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
+				GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
+			elif dx > 55.0 and GameStateManager.active_asset_index > 0:
+				GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
+			_snap_card_back()
+	elif event is InputEventScreenDrag and _drag_active and _card != null:
+		var dx := event.position.x - _drag_start_x
+		_card.position.x = _card_base_x + clampf(dx * 0.45, -75.0, 75.0)
+
+
+func _snap_card_back() -> void:
+	if _card == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(_card, "position:x", _card_base_x, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
 func _refresh_ui() -> void:
 	var idx := GameStateManager.active_asset_index
 	var asset := GameStateManager.assets_state[idx]
-	_title_lbl.text = "%s - ASSET %d/4" % [asset["pair"], idx + 1]
-	_peeking_title.text = str(asset["peeking_name"]).left(3)
+	var total := GameStateManager.assets_state.size()
+	_title_lbl.text = "%s - ASSET %d/%d" % [asset["pair"], idx + 1, total]
+
+	var has_left := idx > 0
+	_left_peek_card.visible = has_left
+	if has_left:
+		var la := GameStateManager.assets_state[idx - 1]
+		var lsym := str(la["short_label"]).left(4)
+		_left_peek_title.text = lsym
+		_left_peek_bot.text = lsym
+		if idx - 1 < GameStateManager.sim_candles.size():
+			_left_peek_chart.set_candles(GameStateManager.sim_candles[idx - 1], float(la["pnl"]))
+
+	var has_right := idx < total - 1
+	_right_peek_card.visible = has_right
+	if has_right:
+		var ra := GameStateManager.assets_state[idx + 1]
+		var rsym := str(ra["short_label"]).left(4)
+		_right_peek_title.text = rsym
+		_right_peek_bot.text = rsym
+		if idx + 1 < GameStateManager.sim_candles.size():
+			_right_peek_chart.set_candles(GameStateManager.sim_candles[idx + 1], float(ra["pnl"]))
 
 	var price := float(asset["price"])
 	var price_str := UIStyleFactory.format_money(price, true)
