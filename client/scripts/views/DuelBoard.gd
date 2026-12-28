@@ -62,12 +62,14 @@ func _on_trade(side: String) -> void:
 		_flash_toast(str(res.get("reason", "Order failed")), Color("#FF6B8A"))
 		return
 	var sym := str(GameStateManager.assets_state[GameStateManager.active_asset_index]["short_label"])
-	_flash_toast("%s %s (%d%%)" % [side, sym, GameStateManager.allocation_percent], Color("#77F7B5") if side == "BUY" else Color("#FF6B8A"))
+	var executed_type := str(res.get("type", side))
+	var toast_col := Color("#77F7B5") if (executed_type == "BUY" or executed_type == "COVER") else Color("#FF6B8A")
+	_flash_toast("%s %s (%d%%)" % [executed_type, sym, GameStateManager.allocation_percent], toast_col)
 	if not GameStateManager.match_id.is_empty() and not str(res.get("instrument_id", "")).is_empty():
 		NetworkManager.execute_trade(
 			GameStateManager.match_id,
 			str(res["instrument_id"]),
-			side,
+			executed_type,
 			float(res["quantity"]),
 			float(res["price"])
 		)

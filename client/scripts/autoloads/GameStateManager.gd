@@ -558,27 +558,64 @@ func execute_local_trade(side: String) -> Dictionary:
 	var alloc := float(allocation_percent) / 100.0
 	if alloc <= 0.0:
 		return {"ok": false, "reason": "Select allocation > 0%"}
-	var notional := maxf(p1_cash, 0.0) * alloc
-	if notional < 1.0:
-		return {"ok": false, "reason": "Insufficient cash"}
-	var qty := notional / price
+
+	var old_qty := float(asset["position_qty"])
+	var order_type := side
+	var qty := 0.0
+
 	if side == "BUY":
-		p1_cash -= notional
-		var old_qty := float(asset["position_qty"])
-		var new_qty := old_qty + qty
-		asset["position_qty"] = new_qty
-		asset["avg_entry"] = price if absf(old_qty) < 0.00001 else (float(asset["avg_entry"]) * absf(old_qty) + price * qty) / maxf(absf(new_qty), 0.0001)
+		if old_qty < -0.00001:
+			order_type = "COVER"
+			qty = absf(old_qty) * alloc
+			var entry := float(asset["avg_entry"])
+			p1_cash += qty * (entry - price)
+			var new_qty := old_qty + qty
+			if absf(new_qty) <= 0.00001:
+				asset["position_qty"] = 0.0
+				asset["avg_entry"] = 0.0
+				asset["pnl"] = 0.0
+			else:
+				asset["position_qty"] = new_qty
+				asset["pnl"] = new_qty * (price - entry)
+		else:
+			var notional := maxf(p1_cash, 0.0) * alloc
+			if notional < 1.0:
+				return {"ok": false, "reason": "Insufficient cash"}
+			qty = notional / price
+			p1_cash -= notional
+			var new_qty := old_qty + qty
+			asset["position_qty"] = new_qty
+			asset["avg_entry"] = price if absf(old_qty) < 0.00001 else (float(asset["avg_entry"]) * absf(old_qty) + price * qty) / maxf(absf(new_qty), 0.0001)
+			asset["pnl"] = new_qty * (price - float(asset["avg_entry"]))
 	elif side == "SHORT":
-		p1_cash += notional * 0.0
-		var old_q := float(asset["position_qty"])
-		asset["position_qty"] = old_q - qty
-		asset["avg_entry"] = price
+		if old_qty > 0.00001:
+			order_type = "SELL"
+			qty = old_qty * alloc
+			p1_cash += qty * price
+			var new_qty := old_qty - qty
+			if absf(new_qty) <= 0.00001:
+				asset["position_qty"] = 0.0
+				asset["avg_entry"] = 0.0
+				asset["pnl"] = 0.0
+			else:
+				asset["position_qty"] = new_qty
+				asset["pnl"] = new_qty * (price - float(asset["avg_entry"]))
+		else:
+			var notional := maxf(p1_cash, 0.0) * alloc
+			if notional < 1.0:
+				return {"ok": false, "reason": "Insufficient cash"}
+			qty = notional / price
+			var new_qty := old_qty - qty
+			asset["position_qty"] = new_qty
+			asset["avg_entry"] = price if absf(old_qty) < 0.00001 else (float(asset["avg_entry"]) * absf(old_qty) + price * qty) / maxf(absf(new_qty), 0.0001)
+			asset["pnl"] = new_qty * (price - float(asset["avg_entry"]))
+
 	_recompute_nav()
 	telemetry_updated.emit()
 	return {
 		"ok": true,
 		"instrument_id": str(asset["id"]),
-		"type": side,
+		"type": order_type,
 		"quantity": qty,
 		"price": price,
 	}
