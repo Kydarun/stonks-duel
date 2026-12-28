@@ -2,9 +2,53 @@ extends Node
 
 signal request_completed(endpoint: String, status_code: int, payload: Dictionary)
 signal request_failed(endpoint: String, status_code: int, error_message: String)
+signal runtime_config_loaded()
 
 var base_url: String = "http://127.0.0.1:8000/api"
 var timeout_sec: float = 3.0
+var config_ready: bool = false
+
+
+func _ready() -> void:
+	var env_api := OS.get_environment("API_URL")
+	if not env_api.is_empty():
+		base_url = env_api.trim_suffix("/")
+	var env_ws := OS.get_environment("REVERB_WS_URL")
+	if not env_ws.is_empty():
+		ReverbClient.ws_url = env_ws
+
+	if OS.has_feature("web"):
+		_fetch_web_runtime_config()
+	else:
+		config_ready = true
+		runtime_config_loaded.emit()
+
+
+func _fetch_web_runtime_config() -> void:
+	var http := HTTPRequest.new()
+	http.timeout = 2.0
+	add_child(http)
+	http.request_completed.connect(func(result: int, response_code: int, _resp_headers: PackedStringArray, resp_body: PackedByteArray) -> void:
+		if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
+			var text := resp_body.get_string_from_utf8().strip_edges()
+			if not text.is_empty():
+				var parsed: Variant = JSON.parse_string(text)
+				if parsed is Dictionary:
+					var api_val := str(parsed.get("api_url", "")).strip_edges()
+					if not api_val.is_empty():
+						base_url = api_val.trim_suffix("/")
+					var ws_val := str(parsed.get("reverb_ws_url", "")).strip_edges()
+					if not ws_val.is_empty():
+						ReverbClient.ws_url = ws_val
+		config_ready = true
+		runtime_config_loaded.emit()
+		http.queue_free()
+	)
+	var err := http.request("config.json")
+	if err != OK:
+		config_ready = true
+		runtime_config_loaded.emit()
+		http.queue_free()
 
 
 func _headers() -> PackedStringArray:

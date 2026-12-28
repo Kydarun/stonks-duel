@@ -128,6 +128,13 @@ func _ready() -> void:
 	add_child(_queue_poll_timer)
 
 	GameStateManager.profile_updated.connect(_refresh_profile)
+	if NetworkManager.config_ready:
+		_on_runtime_config_ready()
+	else:
+		NetworkManager.runtime_config_loaded.connect(_on_runtime_config_ready, CONNECT_ONE_SHOT)
+
+
+func _on_runtime_config_ready() -> void:
 	_bootstrap_session()
 	NetworkManager.fetch_config(func(ok: bool, _code: int, payload: Dictionary) -> void:
 		if ok:
