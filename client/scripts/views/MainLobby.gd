@@ -24,6 +24,7 @@ var _tier_bar: GradientProgressBar
 var _overlay: Control
 var _queue_poll_timer: Timer
 var _is_searching: bool = false
+var _selected_avatar: String = "avatar_bull_runner"
 
 
 class GradientProgressBar extends Control:
@@ -423,7 +424,7 @@ func _show_ranks_modal() -> void:
 
 func _show_profile_modal() -> void:
 	var panel := _make_modal("EDIT PROFILE", 560.0)
-	var selected_avatar := GameStateManager.player_avatar
+	_selected_avatar = GameStateManager.player_avatar
 
 	var nl := UIStyleFactory.make_label("DISPLAY NAME", 16, Color("#9BB0C6"), true)
 	nl.position = Vector2(40, 98)
@@ -506,15 +507,15 @@ func _show_profile_modal() -> void:
 			Color.WHITE,
 			15
 		)
-	refresh_choice.call(selected_avatar)
+	refresh_choice.call(_selected_avatar)
 
 	bull_btn.pressed.connect(func() -> void:
-		selected_avatar = "avatar_bull_runner"
-		refresh_choice.call(selected_avatar)
+		_selected_avatar = "avatar_bull_runner"
+		refresh_choice.call(_selected_avatar)
 	)
 	bear_btn.pressed.connect(func() -> void:
-		selected_avatar = "avatar_bear_raider"
-		refresh_choice.call(selected_avatar)
+		_selected_avatar = "avatar_bear_raider"
+		refresh_choice.call(_selected_avatar)
 	)
 
 	var err_lbl := UIStyleFactory.make_label("", 16, Color("#FF6B8A"), false, HORIZONTAL_ALIGNMENT_CENTER)
@@ -540,10 +541,10 @@ func _show_profile_modal() -> void:
 			err_lbl.text = "Name must be at least 2 characters."
 			return
 		save_btn.disabled = true
-		var fields := {"name": new_name, "avatar": selected_avatar}
+		var fields := {"name": new_name, "avatar": _selected_avatar}
 		if GameStateManager.auth_token.is_empty():
 			GameStateManager.player_name = new_name
-			GameStateManager.player_avatar = selected_avatar
+			GameStateManager.player_avatar = _selected_avatar
 			GameStateManager.profile_updated.emit()
 			_close_overlay()
 			return
