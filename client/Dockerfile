@@ -4,11 +4,13 @@ WORKDIR /src
 COPY . .
 
 RUN mkdir -p /build/web \
-    && godot --headless --verbose --export-release "Web" /build/web/index.html
+    && godot --headless --verbose --export-release "Web" /build/web/index.html \
+    && find /build/web -type f \( -name "*.wasm" -o -name "*.pck" -o -name "*.js" -o -name "*.html" \) -exec gzip -k -9 {} +
 
 FROM nginx:alpine
 
 COPY --from=builder /build/web /usr/share/nginx/html
+COPY docker/00-gzip-static.conf /etc/nginx/conf.d/00-gzip-static.conf
 COPY docker/99-runtime-config.sh /docker-entrypoint.d/99-runtime-config.sh
 RUN chmod +x /docker-entrypoint.d/99-runtime-config.sh
 
