@@ -328,12 +328,14 @@ func apply_match_payload(payload: Dictionary) -> void:
 			assets_state[i]["asset_type"] = str(inst.get("asset_type", ""))
 			if inst.has("base_price"):
 				var bp := float(inst["base_price"])
+				var prev_bp := float(assets_state[i]["base_price"])
 				assets_state[i]["base_price"] = bp
-				assets_state[i]["price"] = bp
-				assets_state[i]["prev_price"] = bp
-				var series: Array[float] = _generate_price_series(assets_state[i]["anchors"], bp, warmup_steps + max_turns, i)
-				sim_price_series[i] = series
-				sim_candles[i] = _series_to_candles(series, warmup_steps)
+				if sim_price_series.size() <= i or absf(bp - prev_bp) > 0.0001:
+					var series: Array[float] = _generate_price_series(assets_state[i]["anchors"], bp, warmup_steps + max_turns, i)
+					if sim_price_series.size() <= i:
+						sim_price_series.append(series)
+					else:
+						sim_price_series[i] = series
 		for i in range(assets_state.size()):
 			var next_i := (i + 1) % assets_state.size()
 			assets_state[i]["peeking_name"] = assets_state[next_i]["short_label"]
@@ -370,6 +372,16 @@ func apply_match_payload(payload: Dictionary) -> void:
 				p2_roi = float(p.get("roi", p2_roi))
 				p2_max_drawdown = float(p.get("max_drawdown", p2_max_drawdown))
 				p2_sharpe = float(p.get("sharpe", p2_sharpe))
+				var opp_charts: Variant = p.get("drawn_charts", null)
+				if opp_charts is Dictionary:
+					for i in range(assets_state.size()):
+						var inst_id := str(assets_state[i]["id"])
+						if opp_charts.has(inst_id) and opp_charts[inst_id] is Array and (opp_charts[inst_id] as Array).size() > 0:
+							var real_series: Array[float] = []
+							for val in opp_charts[inst_id]:
+								real_series.append(float(val))
+							sim_price_series[i] = real_series
+							assets_state[i]["base_price"] = real_series[0]
 				if is_ai:
 					opponent_name = "AI_BOT"
 					opponent_trophies = maxi(0, trophies - 40)
@@ -377,6 +389,28 @@ func apply_match_payload(payload: Dictionary) -> void:
 					opponent_name = str(p_user.get("name", opponent_name))
 					if p_user.has("trophies"):
 						opponent_trophies = int(p_user["trophies"])
+
+	for i in range(assets_state.size()):
+		if i < sim_price_series.size() and (sim_price_series[i] as Array).size() > 0:
+			var s: Array = sim_price_series[i]
+			var step_idx := mini(warmup_steps + current_turn - 1, s.size() - 1)
+			var prev_idx := maxi(0, step_idx - 1)
+			var cur_p := float(s[step_idx])
+			var prev_p := float(s[prev_idx])
+			var base_p := maxf(float(s[0]), 0.0001)
+			assets_state[i]["prev_price"] = prev_p
+			assets_state[i]["price"] = cur_p
+			assets_state[i]["change_pct"] = ((cur_p - base_p) / base_p) * 100.0
+			var qty := float(assets_state[i]["position_qty"])
+			var entry := float(assets_state[i]["avg_entry"])
+			assets_state[i]["pnl"] = qty * (cur_p - entry) if absf(qty) > 0.00001 else 0.0
+			var updated_candles := _series_to_candles(s, step_idx + 1)
+			if sim_candles.size() <= i:
+				sim_candles.append(updated_candles)
+			else:
+				sim_candles[i] = updated_candles
+
+	_recompute_nav()
 
 	var sc: Variant = data.get("scorecard", null)
 	if sc is Dictionary and not sc.is_empty():
