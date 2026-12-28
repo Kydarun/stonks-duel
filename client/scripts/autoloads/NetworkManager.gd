@@ -44,7 +44,9 @@ func _fetch_web_runtime_config() -> void:
 		runtime_config_loaded.emit()
 		http.queue_free()
 	)
-	var err := http.request("config.json")
+	var origin := str(JavaScriptBridge.eval("window.location.origin")).trim_suffix("/")
+	var config_url := origin + "/config.json?t=" + str(Time.get_unix_time_from_system())
+	var err := http.request(config_url)
 	if err != OK:
 		config_ready = true
 		runtime_config_loaded.emit()
