@@ -106,6 +106,8 @@ var max_turns: int = 20
 var warmup_steps: int = 10
 var backend_online: bool = false
 var is_practice_match: bool = true
+var google_auth_enabled: bool = false
+var google_client_id: String = ""
 
 var current_state: MatchState = MatchState.IDLE
 var player_name: String = "BULL_RUNNER"
@@ -287,6 +289,10 @@ func apply_config_payload(payload: Dictionary) -> void:
 		max_turns = int(data["max_turns"])
 	if data.has("warmup_steps"):
 		warmup_steps = int(data["warmup_steps"])
+	if data.has("google_auth_enabled"):
+		google_auth_enabled = bool(data["google_auth_enabled"])
+	if data.has("google_client_id") and data["google_client_id"] != null:
+		google_client_id = str(data["google_client_id"])
 
 
 func apply_match_payload(payload: Dictionary) -> void:

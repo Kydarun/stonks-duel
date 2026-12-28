@@ -21,10 +21,12 @@ erDiagram
         uuid id PK
         string name
         string email
+        string google_id "Nullable unique Google subject ID"
         string avatar
-        int coins
-        int gems
-        int trophies
+        int coins "Default: 0 (admin seeded with 2450)"
+        int gems "Default: 0 (admin seeded with 120)"
+        int trophies "Default: 0 (admin seeded with 1250)"
+        boolean is_guest "True for auto-provisioned guest sessions"
         timestamp created_at
     }
     matches {
@@ -212,21 +214,33 @@ Winning at least 2 of 3 categories awards $+25$ ranking points (trophies); losin
 
 ### REST API Endpoints
 
+#### Public Authentication & Metadata Routes
+
 | Method | URI | Controller Action | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/me` | `UserController@me` | Retrieves user profile, wallet balances (coins, gems, trophies), and arena tier |
-| `GET` | `/api/user/matches` | `UserController@matches` | Retrieves paginated match history for authenticated user |
-| `GET` | `/api/leaderboard` | `LeaderboardController@index` | Retrieves global ranked leaderboard (top 50) |
-| `POST` | `/api/matchmaking/join` | `MatchmakingController@join` | Enters PvP matchmaking queue; returns `QUEUED` or `MATCH_FOUND` |
-| `POST` | `/api/matchmaking/cancel` | `MatchmakingController@cancel` | Leaves PvP matchmaking queue |
-| `GET` | `/api/matchmaking/status` | `MatchmakingController@status` | Queries whether user is currently waiting in queue |
+| `POST` | `/api/auth/guest` | `AuthController@guest` | Creates a guest user (`is_guest = true`, zero starting wallet) and issues a Sanctum Bearer token |
+| `POST` | `/api/auth/register` | `AuthController@register` | Registers via email and password; upgrades an active guest session in place when a guest Bearer token is sent |
+| `POST` | `/api/auth/login` | `AuthController@login` | Authenticates with email and password and issues a Sanctum Bearer token |
+| `POST` | `/api/auth/google` | `AuthController@google` | Verifies a Google ID token; links to an existing account or upgrades an active guest session in place |
 | `GET` | `/api/config` | `ConfigController@config` | Retrieves duel volatility threshold and turn limits |
 | `GET` | `/api/duel-templates` | `ConfigController@templates` | Lists pre-seeded valid trajectory templates |
+| `GET` | `/api/leaderboard` | `LeaderboardController@index` | Retrieves global ranked leaderboard (top 50) |
+
+#### Protected Routes (`auth:sanctum` Bearer Token Required)
+
+| Method | URI | Controller Action | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/api/auth/logout` | `AuthController@logout` | Revokes the caller's current Sanctum Bearer token |
+| `GET` | `/api/me` | `UserController@me` | Retrieves authenticated user profile, wallet balances (coins, gems, trophies), arena tier, and `is_guest` |
+| `GET` | `/api/user/matches` | `UserController@matches` | Retrieves paginated match history for authenticated user |
+| `POST` | `/api/matchmaking/join` | `MatchmakingController@join` | Enters PvP matchmaking queue; returns `QUEUED` or `MATCH_FOUND` with `match_id` and `arena` |
+| `POST` | `/api/matchmaking/cancel` | `MatchmakingController@cancel` | Leaves PvP matchmaking queue |
+| `GET` | `/api/matchmaking/status` | `MatchmakingController@status` | Queries whether user is currently waiting in queue (`is_queued`) |
 | `POST` | `/api/matches/practice` | `MatchController@practice` | Creates a practice match against an AI bot |
 | `GET` | `/api/matches/{match}` | `MatchController@show` | Fetches match state, arena, instruments, player telemetry, positions, and scorecard |
 | `POST` | `/api/matches/{match}/ready` | `MatchController@ready` | Marks player ready in pre-match lobby; dispatches `MatchPlayerReady` & `MatchStarting` |
-| `POST` | `/api/matches/{match}/submit-charts` | `MatchController@submitCharts` | Submits 4 price trajectories (validates CV $\ge 0.05$) |
-| `POST` | `/api/matches/{match}/trade` | `MatchController@trade` | Executes BUY, SELL, SHORT, or COVER order |
+| `POST` | `/api/matches/{match}/submit-charts` | `MatchController@submitCharts` | Submits `drawn_charts` map (`{ instrument_id: [float, ...] }`, validates CV $\ge 0.05$) |
+| `POST` | `/api/matches/{match}/trade` | `MatchController@trade` | Executes `BUY`, `SELL`, `SHORT`, or `COVER` order (`instrument_id`, `type`, `quantity`, `price`) |
 | `POST` | `/api/matches/{match}/lock-turn` | `MatchController@lockTurn` | Locks player turn and triggers turn advancement if ready |
 | `GET` | `/api/indicators` | `IndicatorController@index` | Lists all technical indicators and unlock status |
 | `POST` | `/api/matches/{match}/indicators/{slug}` | `IndicatorController@calculate` | Calculates indicator data for match price history |

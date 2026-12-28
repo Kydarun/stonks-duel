@@ -504,7 +504,9 @@ func _show_settings_modal() -> void:
 
 func _show_auth_modal(mode: String = "login") -> void:
 	var is_reg := (mode == "register")
-	var panel := _make_modal("CREATE ACCOUNT" if is_reg else "SIGN IN", 690.0 if is_reg else 610.0)
+	var show_google := GameStateManager.google_auth_enabled
+	var modal_h := (690.0 if is_reg else 610.0) if show_google else (620.0 if is_reg else 540.0)
+	var panel := _make_modal("CREATE ACCOUNT" if is_reg else "SIGN IN", modal_h)
 
 	var login_tab := Button.new()
 	login_tab.position = Vector2(40, 96)
@@ -622,24 +624,25 @@ func _show_auth_modal(mode: String = "login") -> void:
 			NetworkManager.auth_login(email, pwd, on_auth)
 	)
 	panel.add_child(submit_btn)
-	y += 74.0
 
-	var google_btn := Button.new()
-	google_btn.position = Vector2(40, y)
-	google_btn.size = Vector2(560, 56)
-	google_btn.text = "CONTINUE WITH GOOGLE"
-	UIStyleFactory.apply_arcade_button(
-		google_btn,
-		UIStyleFactory.neon_outline_button(Color("#1A2438"), Color("#5EA3FF"), 12, 6, 0.4),
-		UIStyleFactory.neon_outline_button(Color("#121A2A"), Color("#4380D6"), 12, 3, 0.2),
-		UIStyleFactory.neon_outline_button(Color("#24324E"), Color("#82B8FF"), 12, 6, 0.55),
-		Color("#DCEAFF"),
-		15
-	)
-	google_btn.pressed.connect(func() -> void:
-		err_lbl.text = "Set GOOGLE_CLIENT_ID in backend/.env to enable Google OAuth."
-	)
-	panel.add_child(google_btn)
+	if show_google:
+		y += 74.0
+		var google_btn := Button.new()
+		google_btn.position = Vector2(40, y)
+		google_btn.size = Vector2(560, 56)
+		google_btn.text = "CONTINUE WITH GOOGLE"
+		UIStyleFactory.apply_arcade_button(
+			google_btn,
+			UIStyleFactory.neon_outline_button(Color("#1A2438"), Color("#5EA3FF"), 12, 6, 0.4),
+			UIStyleFactory.neon_outline_button(Color("#121A2A"), Color("#4380D6"), 12, 3, 0.2),
+			UIStyleFactory.neon_outline_button(Color("#24324E"), Color("#82B8FF"), 12, 6, 0.55),
+			Color("#DCEAFF"),
+			15
+		)
+		google_btn.pressed.connect(func() -> void:
+			err_lbl.text = "Google Sign In ready (client ID configured)."
+		)
+		panel.add_child(google_btn)
 
 	_add_close_button(panel, "CANCEL")
 

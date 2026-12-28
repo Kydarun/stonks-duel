@@ -1,58 +1,166 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Stonks Duel — Backend API & Real-Time Server
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+REST API, turn execution engine, authentication service, and Laravel Reverb WebSocket server for **Stonks Duel**.
 
-## About Laravel
+## Tech Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **Framework:** Laravel 13 (`^13.8`), PHP 8.4+
+- **Database:** PostgreSQL (`uuid` primary keys across users, matches, instruments, and Sanctum tokens)
+- **Cache / Queue / Leaderboard:** Redis
+- **Authentication:** Laravel Sanctum (`^4.5`) Bearer tokens for both guest and registered accounts
+- **Real-Time WebSockets:** Laravel Reverb (`^1.15`) using Pusher v7 protocol
+- **Admin Panel:** Filament (`^5.7`) at `/admin`
+- **API Documentation:** Dedoc Scramble (`^0.13.37`) OpenAPI UI at `/docs/api`
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Local Development Setup
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 1. Install Dependencies & Environment
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+cd backend
+composer install
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Configure PostgreSQL and Reverb variables in `backend/.env`:
 
-## Contributing
+```env
+DB_CONNECTION=pgsql
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_DATABASE=stonks_duel
+DB_USERNAME=your_db_user
+DB_PASSWORD=your_db_password
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=stonks-duel
+REVERB_APP_KEY=your-reverb-key
+REVERB_APP_SECRET=your-reverb-secret
+REVERB_HOST=127.0.0.1
+REVERB_PORT=8080
+REVERB_SCHEME=http
+REVERB_SERVER_PORT=8080
 
-## Code of Conduct
+GOOGLE_CLIENT_ID=your-google-oauth-client-id
+ADMIN_PASSWORD=your-strong-admin-password
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 2. Migrate & Seed Database
 
-## Security Vulnerabilities
+```bash
+php artisan migrate --force
+php artisan db:seed --force
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+**Seeded accounts and defaults:**
+- Regular players (guest, email registration, and Google Sign In) start with `coins: 0`, `gems: 0`, and `trophies: 0`.
+- Only the seeded admin account (`admin@kydarun.com`, password from `ADMIN_PASSWORD` or `password`) is seeded with starting currency and trophies (`coins: 2450`, `gems: 120`, `trophies: 1250`).
+- Also seeds technical indicators (`IndicatorsSeeder`), trading instruments (`InstrumentsSeeder`), and trajectory templates (`TrajectoryTemplatesSeeder`).
 
-## License
+### 3. Run Services Locally
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+# HTTP API server
+php artisan serve --host=127.0.0.1 --port=8000
+
+# Laravel Reverb WebSocket server
+php artisan reverb:start --host=0.0.0.0 --port=8080
+
+# Queue worker (optional for local testing)
+php artisan queue:work
+```
+
+Interactive OpenAPI docs are available automatically at `http://127.0.0.1:8000/docs/api`.
+
+---
+
+## Authentication & Guest Mode
+
+All protected endpoints use `auth:sanctum` middleware and expect:
+
+```http
+Authorization: Bearer <token>
+Accept: application/json
+```
+
+### Auth Flow
+
+1. **Guest Session (`POST /api/auth/guest`)** — creates a `users` row with `is_guest = true`, zero starting wallet (`coins: 0`, `gems: 0`, `trophies: 0`), issues a Sanctum Bearer token (`guest-client`), and returns `{ token, user }`.
+2. **Email Register (`POST /api/auth/register`)** — validates `name`, `email`, and `password` (`min:8`). If called with an active guest Bearer token, upgrades the existing guest row in place (`is_guest = false`, preserving UUID, wallet, trophies, and match history), revokes the old guest token, issues a new `game-client` token, and returns `200` with `"upgraded": true`. Without a guest token, creates a new user and returns `201`.
+3. **Email Login (`POST /api/auth/login`)** — validates credentials and returns `{ token, user }`.
+4. **Google Sign In (`POST /api/auth/google`)** — accepts `{ "id_token": "..." }`, verifies it via Google's `tokeninfo` endpoint (and checks `aud` against `GOOGLE_CLIENT_ID` when configured). Links to an existing account matching `google_id` or `email`; otherwise upgrades the active guest account in place (preserving progress) or creates a new user.
+5. **Logout (`POST /api/auth/logout`)** — revokes the caller's current Sanctum token.
+
+---
+
+## REST API Endpoints
+
+### Public Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/guest` | Create a guest account and issue a Sanctum Bearer token |
+| `POST` | `/api/auth/register` | Register via email/password (upgrades active guest if Bearer token is sent) |
+| `POST` | `/api/auth/login` | Sign in with email and password |
+| `POST` | `/api/auth/google` | Sign in with Google ID token (upgrades active guest if Bearer token is sent) |
+| `GET` | `/api/config` | Duel configuration (`max_turns`, `warmup_steps`, `min_volatility`) |
+| `GET` | `/api/duel-templates` | Pre-seeded trajectory templates |
+| `GET` | `/api/leaderboard` | Global ranked leaderboard |
+
+### Protected Endpoints (`auth:sanctum`)
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `POST` | `/api/auth/logout` | Revoke the current Sanctum Bearer token |
+| `GET` | `/api/me` | Authenticated user profile, wallet, trophies, tier, and `is_guest` |
+| `GET` | `/api/user/matches` | Paginated match history for the authenticated user |
+| `POST` | `/api/matchmaking/join` | Enter PvP matchmaking queue (`QUEUED` or `MATCH_FOUND` with `match_id`) |
+| `POST` | `/api/matchmaking/cancel` | Leave PvP matchmaking queue |
+| `GET` | `/api/matchmaking/status` | Check whether user is currently queued (`is_queued`) |
+| `POST` | `/api/matches/practice` | Create a practice match against an AI bot |
+| `GET` | `/api/matches/{match}` | Fetch match state, instruments, players, positions, and scorecard |
+| `POST` | `/api/matches/{match}/ready` | Mark player ready in pre-match lobby |
+| `POST` | `/api/matches/{match}/submit-charts` | Submit `drawn_charts` map (`{ instrument_id: [float, ...] }`, validates `CV >= 0.05`) |
+| `POST` | `/api/matches/{match}/trade` | Execute order (`instrument_id`, `type`: `BUY`/`SELL`/`SHORT`/`COVER`, `quantity`, `price`) |
+| `POST` | `/api/matches/{match}/lock-turn` | Lock current turn and advance when both players are ready |
+| `GET` | `/api/indicators` | List technical indicators and unlock status |
+| `POST` | `/api/matches/{match}/indicators/{slug}` | Calculate an unlocked indicator on match price history |
+
+---
+
+## Testing
+
+Run the full PHPUnit suite or a specific test file:
+
+```bash
+./vendor/bin/phpunit
+./vendor/bin/phpunit tests/Feature/AuthControllerTest.php
+```
+
+---
+
+## Docker & Staging Deployment
+
+The image is built from [Dockerfile](Dockerfile) (`php:8.4-fpm-alpine`) and managed by Supervisor ([docker/supervisord.conf](docker/supervisord.conf)):
+
+- **Port `9000`:** PHP-FPM (connect your staging nginx via `fastcgi_pass`)
+- **Port `8080`:** Laravel Reverb WebSockets (`REVERB_SERVER_PORT`, default `8080`)
+- **Background worker:** `php artisan queue:work`
+- **Entrypoint ([docker/entrypoint.sh](docker/entrypoint.sh)):** runs `php artisan migrate --force` when `RUN_MIGRATIONS=true`, caches config/routes/views, and starts Supervisor.
+
+No `nginx.conf` is bundled so you can route through your existing staging reverse proxy.
+
+GitHub Actions ([.github/workflows/deploy-backend.yml](../.github/workflows/deploy-backend.yml)) builds and pushes:
+
+```text
+ghcr.io/kydarun/stonks-duel-backend:latest
+```
+
+Run the initial database seed once on a fresh staging environment:
+
+```bash
+docker compose exec backend php artisan db:seed --force
+```

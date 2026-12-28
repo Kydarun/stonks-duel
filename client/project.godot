@@ -14,6 +14,7 @@ config/name="Stonks Duel"
 config/description="1v1 Real-Time Competitive Financial Arcade Duel"
 run/main_scene="res://scenes/views/MainLobby.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
+config/icon="res://assets/icon.png"
 
 [autoload]
 

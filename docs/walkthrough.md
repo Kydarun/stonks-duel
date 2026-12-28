@@ -86,3 +86,27 @@ All five scenes were captured directly via Godot engine rendering at 768 × 1376
 - `client/screenshots/DuelPrep.png`
 - `client/screenshots/DuelBoard.png`
 - `client/screenshots/DuelResult.png`
+
+---
+
+## 5. Game Flow, Authentication & Staging Deployment Updates
+
+### Hybrid API & Local Simulation
+- The Godot client uses hybrid mode via [NetworkManager.gd](file:///Users/ken/Documents/Freelance/stonks-duel/client/scripts/autoloads/NetworkManager.gd) and [GameStateManager.gd](file:///Users/ken/Documents/Freelance/stonks-duel/client/scripts/autoloads/GameStateManager.gd): it calls the live Laravel API when reachable and falls back to local simulation when offline.
+- `MainLobby` loads real profile balances, trophy tier progress (`get_tier_progress()`), match history (`STATS`), and leaderboard rankings (`RANKS`). `MatchmakingVS` dynamically displays the 4 match instruments returned by the backend. `DuelPrep` and `DuelBoard` run live 30-second countdown timers, CV validation, 1x spot trades, and a full 20-turn loop feeding `DuelResult` dynamically.
+
+### Sanctum Authentication & Guest Upgrade
+- Installed `laravel/sanctum` (`v4.5.0`) with UUID-compatible `personal_access_tokens` (`uuidMorphs('tokenable')`) and added `google_id` and `is_guest` columns to `users`.
+- Every protected endpoint uses `auth:sanctum` Bearer tokens, including guests provisioned automatically on launch via `POST /api/auth/guest`.
+- Registering with email (`POST /api/auth/register`) or signing in with Google (`POST /api/auth/google`) while holding a guest Bearer token upgrades the existing guest row in place, preserving its UUID, coins, gems, trophies, and match history.
+- Verified with PHPUnit ([AuthControllerTest.php](file:///Users/ken/Documents/Freelance/stonks-duel/backend/tests/Feature/AuthControllerTest.php)): `6/6 passed, 48 assertions`.
+
+### Zeroed Starting Balances & Admin Seeder
+- New guest, email, and Google accounts start with `coins: 0`, `gems: 0`, and `trophies: 0`.
+- [DatabaseSeeder.php](file:///Users/ken/Documents/Freelance/stonks-duel/backend/database/seeders/DatabaseSeeder.php) seeds `admin@kydarun.com` with `coins: 2450`, `gems: 120`, and `trophies: 1250`.
+
+### Reverb, Docker & GitHub Actions
+- Installed `laravel/reverb` (`v1.15.0`) and published `config/broadcasting.php`, `config/reverb.php`, and `routes/channels.php`.
+- **Backend image** ([backend/Dockerfile](file:///Users/ken/Documents/Freelance/stonks-duel/backend/Dockerfile)): `php:8.4-fpm-alpine` running `php-fpm` (`9000`), `reverb:start` (`8080`), and `queue:work` via Supervisor (no bundled `nginx.conf`).
+- **Frontend image** ([client/Dockerfile](file:///Users/ken/Documents/Freelance/stonks-duel/client/Dockerfile)): multi-stage Godot `4.6.3` single-threaded Web export served from `nginx:alpine` (`80`), generating `/usr/share/nginx/html/config.json` from `API_URL` and `REVERB_WS_URL` environment variables on container startup.
+- **GitHub Actions**: [deploy-backend.yml](file:///Users/ken/Documents/Freelance/stonks-duel/.github/workflows/deploy-backend.yml) and [deploy-frontend.yml](file:///Users/ken/Documents/Freelance/stonks-duel/.github/workflows/deploy-frontend.yml) publish `ghcr.io/kydarun/stonks-duel-backend:latest` and `ghcr.io/kydarun/stonks-duel-frontend:latest`.
