@@ -242,12 +242,22 @@ func _poll_matchmaking() -> void:
 	NetworkManager.check_matchmaking_status(func(ok: bool, _code: int, payload: Dictionary) -> void:
 		if not ok:
 			return
-		if str(payload.get("status", "")) == "MATCH_FOUND" and payload.has("match"):
+		if str(payload.get("status", "")) == "MATCH_FOUND":
 			_is_searching = false
 			_queue_poll_timer.stop()
 			_close_overlay()
-			GameStateManager.apply_match_payload(payload["match"])
-			GameStateManager.go_to_screen(2)
+			var mid := str(payload.get("match_id", ""))
+			if payload.has("match") and payload["match"] is Dictionary:
+				GameStateManager.apply_match_payload(payload["match"])
+				GameStateManager.go_to_screen(2)
+			elif not mid.is_empty():
+				NetworkManager.fetch_match(mid, func(mok: bool, _mcode: int, mpayload: Dictionary) -> void:
+					if mok:
+						GameStateManager.apply_match_payload(mpayload)
+					GameStateManager.go_to_screen(2)
+				)
+			else:
+				GameStateManager.go_to_screen(2)
 	)
 
 

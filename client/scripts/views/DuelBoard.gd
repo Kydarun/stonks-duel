@@ -17,6 +17,8 @@ var _peeking_title: Label
 
 var _turn_timer: float = 30.0
 var _locking: bool = false
+var _locked_turn_number: int = 0
+var _turn_poll_timer: Timer
 
 
 func _ready() -> void:
@@ -28,6 +30,10 @@ func _ready() -> void:
 		if _slider != null:
 			_slider.set_percent(p)
 	)
+	_turn_poll_timer = Timer.new()
+	_turn_poll_timer.wait_time = 1.5
+	_turn_poll_timer.timeout.connect(_poll_for_turn_advance)
+	add_child(_turn_poll_timer)
 	_refresh_ui()
 
 
@@ -71,6 +77,7 @@ func _on_lock_turn() -> void:
 	if _locking:
 		return
 	_locking = true
+	_locked_turn_number = GameStateManager.current_turn
 	ChiptuneAudioManager.play_lock()
 	if not GameStateManager.match_id.is_empty():
 		NetworkManager.lock_turn(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
@@ -80,14 +87,41 @@ func _on_lock_turn() -> void:
 				if str(data.get("status", "")) == "COMPLETED":
 					GameStateManager.go_to_screen(5)
 					return
-				_turn_timer = 30.0
-				_locking = false
-				_refresh_ui()
+				if GameStateManager.current_turn > _locked_turn_number:
+					_turn_timer = 30.0
+					_locking = false
+					_refresh_ui()
+				else:
+					_flash_toast("WAITING FOR RIVAL...", Color("#FFD54F"))
+					_turn_poll_timer.start()
 			else:
 				_advance_offline()
 		)
 	else:
 		_advance_offline()
+
+
+func _poll_for_turn_advance() -> void:
+	if GameStateManager.match_id.is_empty():
+		_turn_poll_timer.stop()
+		return
+	NetworkManager.fetch_match(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
+		if not ok:
+			return
+		var data: Dictionary = payload.get("data", payload)
+		var server_status := str(data.get("status", ""))
+		var server_turn := int(data.get("current_turn", _locked_turn_number))
+		if server_status == "COMPLETED" or server_turn > _locked_turn_number:
+			_turn_poll_timer.stop()
+			GameStateManager.apply_match_payload(payload)
+			if server_status == "COMPLETED":
+				GameStateManager.go_to_screen(5)
+				return
+			_turn_timer = 30.0
+			_locking = false
+			_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
+			_refresh_ui()
+	)
 
 
 func _advance_offline() -> void:

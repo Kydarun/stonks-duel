@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 class MatchmakingService
 {
     private const QUEUE_KEY = 'matchmaking:active_queue';
+    private const MATCHED_PREFIX = 'matchmaking:matched:';
 
     public function joinQueue(User $user): array
     {
@@ -36,6 +37,14 @@ class MatchmakingService
             }
 
             $match = $this->createMatchBetween($user, $opponent);
+
+            $matchInfo = [
+                'status' => 'MATCH_FOUND',
+                'match_id' => $match->id,
+                'arena' => $match->arena,
+            ];
+            Cache::put(self::MATCHED_PREFIX . $user->id, $matchInfo, 300);
+            Cache::put(self::MATCHED_PREFIX . $opponent->id, $matchInfo, 300);
 
             MatchFound::dispatch($user->id, $match, [
                 'id' => $opponent->id,
@@ -80,10 +89,21 @@ class MatchmakingService
 
     public function status(User $user): array
     {
+        $matched = Cache::pull(self::MATCHED_PREFIX . $user->id);
+        if (is_array($matched) && ! empty($matched['match_id'])) {
+            return [
+                'status' => 'MATCH_FOUND',
+                'is_queued' => false,
+                'match_id' => $matched['match_id'],
+                'arena' => $matched['arena'] ?? 'THE BASEMENT GARAGE',
+            ];
+        }
+
         $queue = Cache::get(self::QUEUE_KEY, []);
         $isQueued = in_array($user->id, $queue, true);
 
         return [
+            'status' => $isQueued ? 'QUEUED' : 'IDLE',
             'is_queued' => $isQueued,
         ];
     }

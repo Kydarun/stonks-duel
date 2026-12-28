@@ -15,12 +15,17 @@ var _preset_buttons: Array[Button] = []
 var _peeking_title: Label
 var _prep_timer: float = 30.0
 var _submitting: bool = false
+var _waiting_poll_timer: Timer
 
 
 func _ready() -> void:
 	_build_ui()
 	GameStateManager.asset_selected.connect(func(_i: int) -> void: _refresh_ui())
 	GameStateManager.charts_updated.connect(_refresh_ui)
+	_waiting_poll_timer = Timer.new()
+	_waiting_poll_timer.wait_time = 1.5
+	_waiting_poll_timer.timeout.connect(_poll_for_trading_start)
+	add_child(_waiting_poll_timer)
 	_refresh_ui()
 
 
@@ -67,17 +72,41 @@ func _on_lock_charts() -> void:
 		NetworkManager.submit_charts(GameStateManager.match_id, drawn, func(ok: bool, code: int, payload: Dictionary) -> void:
 			if ok:
 				GameStateManager.apply_match_payload(payload)
-				GameStateManager.go_to_screen(4)
+				var data: Dictionary = payload.get("data", payload)
+				if str(data.get("status", "")) == "TRADING":
+					GameStateManager.go_to_screen(4)
+				else:
+					if _status_banner != null:
+						_status_banner.text = "WAITING FOR RIVAL CHARTS..."
+						_status_banner.add_theme_color_override("font_color", Color("#56F8FF"))
+						_status_banner.visible = true
+					_waiting_poll_timer.start()
 			elif code == 422:
 				_submitting = false
 				if _status_banner != null:
 					_status_banner.text = str(payload.get("message", "Chart too flat!"))
+					_status_banner.add_theme_color_override("font_color", Color("#FF6B8A"))
 					_status_banner.visible = true
 			else:
 				GameStateManager.go_to_screen(4)
 		)
 	else:
 		GameStateManager.go_to_screen(4)
+
+
+func _poll_for_trading_start() -> void:
+	if GameStateManager.match_id.is_empty():
+		_waiting_poll_timer.stop()
+		return
+	NetworkManager.fetch_match(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
+		if not ok:
+			return
+		var data: Dictionary = payload.get("data", payload)
+		if str(data.get("status", "")) == "TRADING":
+			_waiting_poll_timer.stop()
+			GameStateManager.apply_match_payload(payload)
+			GameStateManager.go_to_screen(4)
+	)
 
 
 func _build_ui() -> void:
