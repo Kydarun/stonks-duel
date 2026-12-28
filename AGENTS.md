@@ -1,6 +1,6 @@
 # Stonks Duel - AI Agent Guidelines & Architecture Rules
 
-This document governs the coding standards, architectural rules, and mandatory workflow directives for any AI coding agent (or human developer) working on **Stonks Duel**.
+This document governs the coding standards, architectural rules, and mandatory workflow directives for any AI coding agent working on **Stonks Duel**.
 
 ---
 
@@ -8,7 +8,8 @@ This document governs the coding standards, architectural rules, and mandatory w
 
 Before writing code, modifying schemas, or creating scenes, agents **MUST** read and adhere to the project specifications:
 - [implementation_plan.md](file:///Users/ken/Documents/Freelance/stonks-duel/implementation_plan.md) — Backend REST API, PostgreSQL Schema, Laravel Reverb WebSockets, and Volatility Budget Validation.
-- [godot_implementation_plan.md](file:///Users/ken/Documents/Freelance/stonks-duel/godot_implementation_plan.md) — Godot 4 Client Engine, 16-Bit Pixel Art Theme, Matchmaking UI, Shaders, Chiptune Audio, and Multi-Platform Export.
+- [docs/GAME_DESIGN_DOCUMENT.md](file:///Users/ken/Documents/Freelance/stonks-duel/docs/GAME_DESIGN_DOCUMENT.md) — Game Design Document (GDD), core loops, win conditions, and progression.
+- [docs/ART_BIBLE_AND_STYLE_GUIDE.md](file:///Users/ken/Documents/Freelance/stonks-duel/docs/ART_BIBLE_AND_STYLE_GUIDE.md) — Art Bible, 16-bit pixel scaling, color palette hierarchy, and arena stage art.
 
 ---
 
@@ -36,29 +37,7 @@ Before writing code, modifying schemas, or creating scenes, agents **MUST** read
 
 ---
 
-## 3. Game Engineering & Godot 4 Best Practices
-
-1. **Node Composition & Scene Decoupling**:
-   - Favor node composition over deep inheritance trees.
-   - Nodes communicate **UP via signals** (`signal match_turn_ready(player_id)`) and **DOWN via method calls** (`node.update_telemetry()`). Never reference parent nodes by hardcoded relative paths.
-
-2. **Autoload Singleton Discipline**:
-   - Limit Autoload singletons strictly to global engine managers: `NetworkManager.gd`, `ReverbClient.gd`, `GameStateManager.gd`, `ChiptuneAudioManager.gd`, and `MatchmakingManager.gd`.
-
-3. **Responsive UI & Layout Anchors**:
-   - Use Godot `Control` node anchors and responsive containers (`VBoxContainer`, `HBoxContainer`, `GridContainer`, `MarginContainer`) to support Web, Desktop, and Mobile resolutions dynamically.
-
-4. **Centralized UI Theme Resource (`stonks_duel_pixel_theme.tres`)**:
-   - Store all colors, font resources, and panel styles in the centralized theme resource. Do not inline ad-hoc color overrides on individual UI nodes.
-
-5. **Performance & Visual Stability**:
-   - Use monospace fonts (*JetBrains Mono*) for financial numbers to prevent UI text jitter.
-   - Override `_draw()` on `ChartRenderer2D.tscn` for high-frequency chart rendering.
-
----
-
-## 4. Verification & Walkthrough Requirements
+## 3. Verification & Walkthrough Requirements
 
 - **Backend Tests**: Run PHPUnit (`./vendor/bin/phpunit`) to verify unit/feature coverage before declaring tasks complete.
-- **Client Tests**: Run GUT (Godot Unit Testing) to verify GDScript math and parser logic.
 - **Walkthrough Artifact**: Generate or update the `walkthrough.md` artifact after completing implementation phases to summarize code additions and verification results.

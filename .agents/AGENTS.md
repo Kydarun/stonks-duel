@@ -8,7 +8,8 @@ This document governs the coding standards, architectural rules, and mandatory w
 
 Before writing code, modifying schemas, or creating scenes, agents **MUST** read and adhere to the project specifications:
 - [implementation_plan.md](file:///Users/ken/Documents/Freelance/stonks-duel/implementation_plan.md) — Backend REST API, PostgreSQL Schema, Laravel Reverb WebSockets, and Volatility Budget Validation.
-- [godot_implementation_plan.md](file:///Users/ken/Documents/Freelance/stonks-duel/godot_implementation_plan.md) — Godot 4 Client Engine, 16-Bit Pixel Art Theme, Matchmaking UI, Shaders, Chiptune Audio, and Multi-Platform Export.
+- [docs/GAME_DESIGN_DOCUMENT.md](file:///Users/ken/Documents/Freelance/stonks-duel/docs/GAME_DESIGN_DOCUMENT.md) — Game Design Document (GDD), core loops, win conditions, and progression.
+- [docs/ART_BIBLE_AND_STYLE_GUIDE.md](file:///Users/ken/Documents/Freelance/stonks-duel/docs/ART_BIBLE_AND_STYLE_GUIDE.md) — Art Bible, 16-bit pixel scaling, color palette hierarchy, and arena stage art.
 
 ---
 

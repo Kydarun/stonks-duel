@@ -1,0 +1,69 @@
+# Operating System
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDEs and Editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.zed/
+.cursor/
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Godot 4 Engine Cache & Local Outputs
+.godot/
+client/.godot/
+client/build/
+client/screenshots/
+client/android/
+client/ios/
+*.translation
+*.uid
+!client/export_presets.cfg
+
+# Backend (Laravel / PHP)
+backend/vendor/
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/.phpunit.cache/
+backend/.phpunit.result.cache
+backend/storage/*.key
+backend/storage/logs/*.log
+backend/storage/pail/
+backend/storage/framework/cache/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+!backend/storage/framework/cache/.gitignore
+!backend/storage/framework/sessions/.gitignore
+!backend/storage/framework/views/.gitignore
+backend/bootstrap/cache/*.php
+backend/database/*.sqlite*
+backend/public/storage
+backend/public/hot
+backend/public/build
+backend/auth.json

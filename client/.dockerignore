@@ -1,0 +1,13 @@
+.godot
+.git
+.gitignore
+.dockerignore
+Dockerfile
+.idea
+.vscode
+.DS_Store
+build
+screenshots
+tools
+tests
+*.translation

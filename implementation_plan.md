@@ -1,29 +1,41 @@
-# Stonks Duel - Technical & Implementation Specification
+# Stonks Duel - Backend Technical Specification & Architecture
 
-This document details the complete architectural design, backend execution logic, design guidelines, and implementation plan for **Stonks Duel**.
+This document details the backend architectural design, database schema, domain models, execution logic, REST API endpoints, WebSocket event synchronization, and test verification for **Stonks Duel** (Laravel 12 / PHP 8).
 
 ---
 
 ## 1. Core Architecture & System Schema
 
-**Stonks Duel** is built on a clean, focused domain schema for real-time competitive trading.
+**Stonks Duel** backend is built on a clean, 4-layer domain architecture for real-time competitive trading.
 
-### The "Draw & Trade" Core Loop
+### Trajectory Storage & Asymmetric Execution
 * **Instrument Catalog (`instruments`)**: A catalog table containing base stock, crypto, forex, and commodity asset templates.
 * **Match Initialization**: When matchmaking pairs two players, the system randomly selects **4 asset templates** from `instruments` and stores their UUIDs in a JSON array `instrument_ids` on the `matches` record.
-* **Trajectory Drawing & Trading**: In the preparation phase, players draw 20-step price trajectory curves for these 4 selected assets. During match execution, Player A trades against the price curves drawn by Player B, and vice versa. All positions and transactions reference `instrument_id` directly.
+* **Asymmetric Price Curves**: During the preparation phase, players submit 20-step price trajectory arrays for these 4 selected assets. During match execution, Player A's portfolio evaluates against the price array submitted by Player B, and vice versa. All positions and transactions reference `instrument_id` directly.
 
 ### Database Schema (PostgreSQL)
 
 ```mermaid
 erDiagram
+    users {
+        uuid id PK
+        string name
+        string email
+        string avatar
+        int coins
+        int gems
+        int trophies
+        timestamp created_at
+    }
     matches {
         uuid id PK
         enum status "MATCHMAKING, PREPARATION, TRADING, COMPLETED"
+        string arena "Stage arena, e.g. THE BASEMENT GARAGE, GOLD EXCHANGE"
         jsonb instrument_ids "List of 4 selected instrument UUIDs"
         int current_turn
         int max_turns "Configurable max turns (default: 20)"
         int warmup_steps "Configurable historical lookback candles (default: 10)"
+        jsonb scorecard "Post-match 3-category results & reward breakdown"
         timestamp created_at
     }
     match_players {
@@ -82,6 +94,14 @@ erDiagram
         uuid indicator_id FK
         timestamp unlocked_at
     }
+    trajectory_templates {
+        uuid id PK
+        string name
+        string category
+        jsonb trajectory_points
+        decimal volatility_score
+        timestamp created_at
+    }
 
     matches ||--|{ match_players : contains
     match_players ||--|{ positions : holds
@@ -95,19 +115,14 @@ erDiagram
 ## 2. Gameplay Rules & Technical Guidelines
 
 ### A. Trajectory Volatility Budget (Anti-Flatline Validation)
-To prevent players from drawing flat horizontal price lines (which would eliminate market movement and force guaranteed ties), the backend validates custom-drawn price arrays using the **Coefficient of Variation** (CV):
+To prevent players from submitting flat horizontal price lines (which would eliminate market movement and force guaranteed ties), the backend validates submitted price trajectory arrays using the **Coefficient of Variation** (CV):
 
 $$\text{CV} = \frac{\sigma}{\mu}$$
 
-1. **Backend Validation Logic**: For each of the 4 drawn price trajectory arrays:
+1. **Backend Validation Logic**: For each of the 4 submitted price trajectory arrays:
    - Calculate Mean ($\mu$) and Standard Deviation ($\sigma$).
    - Assert $\text{CV} \ge 0.05$ (requiring relative price volatility of at least 5%, configured via `DUELS_MIN_VOLATILITY` in `config/duels.php`).
-   - If any chart fails, reject submission with error: `"The chart drawn is too flat. Inject more structural volatility."`
-
-2. **Frontend Canvas Elastic Spring-Warping**:
-   - *Trigger*: On `mouseup` or `touchend` events during drawing in `DuelPrep.jsx`, the canvas measures coordinate variance.
-   - *Animation*: If coordinates fall below the volatility threshold, an elastic spring physics animation triggers. Flat line segments physically bend and bounce into a wavy, sinusoidal trajectory.
-   - *UX Goal*: Provides immediate visual feedback that "flat markets are inherently unstable," ensuring submitted drawings always satisfy backend validation.
+   - If any chart fails, reject submission with HTTP 422 Unprocessable Entity: `"The chart drawn is too flat. Inject more structural volatility."`
 
 ### B. Technical Indicators & Perks (4-Layer Pattern)
 Database records are decoupled from calculation logic to enforce strict 4-layer architecture:
@@ -150,19 +165,6 @@ Database records are decoupled from calculation logic to enforce strict 4-layer 
 4. **Presentation Layer (API Endpoint)**:
    - Endpoint `/api/matches/{id}/indicators/{slug}` verifies entitlement (Security) and invokes `CalculateIndicatorAction` (Action), returning `403 Forbidden` if locked.
 
-5. **Frontend UI State**:
-   - The HUD settings menu renders unlocked indicators normally, while locked items display a padlock icon (`🔒`) and disabled state.
-
-### C. Indicator Signals & Achievement Meme Triggers
-* **Indicator Telemetry Alerts**:
-  - `RSI > 70` (Overbought) $\rightarrow$ Alert: `"High probability of decline."`
-  - `RSI < 30` (Oversold) $\rightarrow$ Alert: `"High probability of increase."`
-  - Otherwise $\rightarrow$ Alert: `"Trajectory neutral."`
-
-* **Achievement Event Triggers**:
-  - **Diamond Hands 💎**: Position closed at a gain $\ge 25\%$ after holding for $\ge 8$ turns.
-  - **Paper Hands 🧻**: Position closed at a loss ($< -10\%$) within 2 turns of opening.
-
 ---
 
 ## 3. Real-Time WebSocket Synchronization & Turn Engine
@@ -172,26 +174,26 @@ Turn advancement is synchronized in real time via **Laravel Reverb** WebSockets 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant P1 as Player 1 (Client)
-    participant WS as WebSocket (Reverb)
-    participant BE as Backend (MatchService)
-    participant P2 as Player 2 (Client)
+    participant P1 as Player 1 Client
+    participant BE as Laravel Backend (MatchService)
+    participant WS as Reverb WebSockets
+    participant P2 as Player 2 Client
 
-    P1->>BE: Submit Turn Action (Buy/Sell/Lock)
-    BE->>WS: Broadcast MatchTurnReady (Player 1)
-    WS-->>P2: Show Ready Status Indicator
-    P2->>BE: Submit Turn Action (Lock Turn)
-    BE->>BE: Both Players Ready? Execute advanceTurn()
-    BE->>BE: Update NAV, ROI, Max Drawdown & Sharpe
-    BE->>WS: Broadcast MatchTurnAdvanced (Turn N+1)
-    WS-->>P1: Update Telemetry & Board
-    WS-->>P2: Update Telemetry & Board
+    P1->>BE: POST /api/matches/{id}/lock-turn
+    BE->>WS: Broadcast MatchTurnReady (player_id)
+    WS-->>P2: Event MatchTurnReady
+    P2->>BE: POST /api/matches/{id}/lock-turn
+    BE->>BE: Both Players Ready? advanceTurn()
+    BE->>BE: Evaluate Positions, NAV, ROI, MDD, Sharpe
+    BE->>WS: Broadcast MatchTurnAdvanced (telemetry payload)
+    WS-->>P1: Event MatchTurnAdvanced
+    WS-->>P2: Event MatchTurnAdvanced
 ```
 
 ### Turn Transition Mechanics
-1. **Turn Lock**: Submitting a turn marks `match_players.is_turn_ready = true` and broadcasts `MatchTurnReady`.
+1. **Turn Lock**: Submitting `POST /api/matches/{id}/lock-turn` marks `match_players.is_turn_ready = true` and broadcasts `MatchTurnReady`.
 2. **Turn Advancement**: When both players are locked, `MatchService::advanceTurn()` runs:
-   - Evaluates each player's open positions using the price point at index `current_turn` from the opponent's drawn trajectory chart.
+   - Evaluates each player's open positions using the price point at index `current_turn` from the opponent's submitted trajectory array.
    - Updates current cash, portfolio NAV, ROI, Max Drawdown, and Sharpe Ratio.
    - Resets `is_turn_ready = false` and advances `current_turn += 1`.
    - Broadcasts `MatchTurnAdvanced` containing updated telemetry.
@@ -206,71 +208,66 @@ Winning at least 2 of 3 categories awards $+25$ ranking points (trophies); losin
 
 ---
 
-## 4. HUD & UI Component Architecture
+## 4. REST API & WebSocket Channel Specifications
 
-The primary trading interface provides a clean, unified dashboard layout:
+### REST API Endpoints
 
-```text
-+-----------------------------------------------------------------------+
-|  STONKS DUEL MAIN GAME CANVAS                                         |
-|                                                                       |
-|  - Real-time Price Chart (`AssetChart.jsx`)                           |
-|  - Technical Indicators Menu (Overlay toggles & lock status)          |
-|  - Order Entry Panel (`OrderEntryForm.jsx` - Buy, Sell, Short, Cover) |
-|  - Active Positions & Costs (`ActivePositionsTable.jsx`)               |
-|                                                                       |
-|  SIDEBAR / CONTEXT PANEL                                              |
-|  - P2P Delta Scoreboard (Live ROI, Drawdown, Sharpe comparisons)      |
-|  - Turn Ready Sync Toggle & Opponent Telemetry                        |
-+-----------------------------------------------------------------------+
-```
+| Method | URI | Controller Action | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/me` | `UserController@me` | Retrieves user profile, wallet balances (coins, gems, trophies), and arena tier |
+| `GET` | `/api/user/matches` | `UserController@matches` | Retrieves paginated match history for authenticated user |
+| `GET` | `/api/leaderboard` | `LeaderboardController@index` | Retrieves global ranked leaderboard (top 50) |
+| `POST` | `/api/matchmaking/join` | `MatchmakingController@join` | Enters PvP matchmaking queue; returns `QUEUED` or `MATCH_FOUND` |
+| `POST` | `/api/matchmaking/cancel` | `MatchmakingController@cancel` | Leaves PvP matchmaking queue |
+| `GET` | `/api/matchmaking/status` | `MatchmakingController@status` | Queries whether user is currently waiting in queue |
+| `GET` | `/api/config` | `ConfigController@config` | Retrieves duel volatility threshold and turn limits |
+| `GET` | `/api/duel-templates` | `ConfigController@templates` | Lists pre-seeded valid trajectory templates |
+| `POST` | `/api/matches/practice` | `MatchController@practice` | Creates a practice match against an AI bot |
+| `GET` | `/api/matches/{match}` | `MatchController@show` | Fetches match state, arena, instruments, player telemetry, positions, and scorecard |
+| `POST` | `/api/matches/{match}/ready` | `MatchController@ready` | Marks player ready in pre-match lobby; dispatches `MatchPlayerReady` & `MatchStarting` |
+| `POST` | `/api/matches/{match}/submit-charts` | `MatchController@submitCharts` | Submits 4 price trajectories (validates CV $\ge 0.05$) |
+| `POST` | `/api/matches/{match}/trade` | `MatchController@trade` | Executes BUY, SELL, SHORT, or COVER order |
+| `POST` | `/api/matches/{match}/lock-turn` | `MatchController@lockTurn` | Locks player turn and triggers turn advancement if ready |
+| `GET` | `/api/indicators` | `IndicatorController@index` | Lists all technical indicators and unlock status |
+| `POST` | `/api/matches/{match}/indicators/{slug}` | `IndicatorController@calculate` | Calculates indicator data for match price history |
 
-### Core Frontend Components
-- **`AssetChart.jsx`**: Renders trajectory curves, candlestick chart layers, and technical indicator overlays (SMA, RSI, MACD, Bollinger Bands).
-- **`OrderEntryForm.jsx`**: Handles order creation (Buy, Sell, Short, Cover), leverage settings, and trade allocation sliders.
-- **`ActivePositionsTable.jsx`**: Displays current quantities, average execution costs, live unrealized ROI, and position closure controls.
-- **`DuelContextSidebar.jsx`**: Renders split-screen player comparison grid (ROI, Drawdown, Sharpe deltas), turn ready indicators, and turn locking controls.
+### WebSocket Channels & Events (`Laravel Reverb`)
+
+* **Channel**: `private-user.{user_id}`
+  * `MatchFound`: Broadcasts to both players upon successful pairing with match ID, arena name, opponent profile, and instrument IDs.
+
+* **Channel**: `private-match.{match_id}`
+  * `MatchOpponentJoined`: Emitted when an opponent pairs into the match.
+  * `MatchPlayerReady`: Emitted when a player clicks "READY" in the pre-match VS screen.
+  * `MatchStarting`: Emitted when both players are ready, transitioning status to `PREPARATION`.
+  * `MatchTurnReady`: Emitted when a player locks in their turn during trading.
+  * `MatchTurnAdvanced`: Emitted when both players are ready and the turn advances, carrying updated NAV, ROI, Max Drawdown, Sharpe ratio telemetry, current prices, OHLC candles, and final scorecard.
 
 ---
 
-## 5. Implementation Roadmap
+## 5. Backend Implementation Roadmap
 
-### Phase 1: Database Setup & Model Naming Refactor
-- [ ] Schema & Migrations (`matches`, `instruments`, `match_players`, `positions`, `transactions`, `indicators`, `user_indicators`)
-- [ ] Clean Eloquent Models (`Match`, `MatchPlayer`, `Position`, `Transaction`, `Instrument`, `Indicator`)
-- [ ] Database Seeders (`IndicatorsSeeder`, `InstrumentsSeeder`)
-- [ ] Broadcast Events (`MatchOpponentJoined`, `MatchTurnReady`, `MatchTurnAdvanced`)
+### Phase 1: Database Setup & Domain Models
+- [x] Schema & Migrations (`matches`, `instruments`, `match_players`, `positions`, `transactions`, `indicators`, `user_indicators`, `trajectory_templates`)
+- [x] Clean Eloquent Models (`GameMatch`, `MatchPlayer`, `Position`, `Transaction`, `Instrument`, `Indicator`, `TrajectoryTemplate`)
+- [x] Database Seeders (`IndicatorsSeeder`, `InstrumentsSeeder`, `TrajectoryTemplatesSeeder`)
+- [x] Broadcast Events (`MatchOpponentJoined`, `MatchTurnReady`, `MatchTurnAdvanced`)
 
-### Phase 2: Core Trading & Turn Logic
-- [ ] Trade Action Execution Engine (`ExecuteTradeAction`)
-- [ ] Turn Orchestrator (`MatchService`)
-- [ ] Volatility Budget Validator ($\text{CV} \ge 0.05$)
-- [ ] Technical Indicator Framework (`IndicatorStrategyInterface`, strategies, `IndicatorFactory`)
-- [ ] Perk Action & Endpoint (`CalculateIndicatorAction`, entitlement check, `403` response handling)
-- [ ] Filament Admin Management (`MatchResource`, `InstrumentResource`, `IndicatorResource`)
-- [ ] Form Requests & Eloquent API Resources
+### Phase 2: Core Trading & Turn Engine
+- [x] Trade Action Execution Engine (`ExecuteTradeAction` handling BUY, SELL, SHORT, COVER)
+- [x] Turn Orchestrator & Resolution (`MatchService::advanceTurn`)
+- [x] Volatility Budget Validator (`SubmitDrawnChartsRequest` enforcing $\text{CV} \ge 0.05$)
+- [x] Technical Indicator Strategy Framework (`IndicatorStrategyInterface`, `IndicatorFactory`, strategies)
+- [x] Technical Indicator Calculation Action & Security Gate (`CalculateIndicatorAction` with `403` handling)
+- [x] Form Requests & Eloquent API Resources (`MatchResource`, `MatchPlayerResource`, `InstrumentResource`)
 
-### Phase 3: React Matchmaking & Duel Interface
-- [ ] HUD Components (`AssetChart.jsx`, `OrderEntryForm.jsx`, `ActivePositionsTable.jsx`)
-- [ ] Matchmaking Lobby (`DuelLobby.jsx` with queue animations)
-- [ ] Preparation Canvas (`DuelPrep.jsx` with 3-anchor handle drawing, cosine interpolation, elastic spring-warping, trend templates)
-- [ ] Stonks Duel Trading View (`DuelBoard.jsx` with `DuelContextSidebar.jsx`)
-- [ ] Route Guarding & HUD Perk Gating (`FEATURE_LIVE_DUEL_ENABLED`)
-- [ ] Documentation & API Spec Sync
-
-### Phase 4: Single-Player Practice Mode (AI Bot Engine)
-- [ ] Database Migration (`is_ai` boolean flag on `match_players`)
-- [ ] Practice Mode Endpoint (`POST /api/matches/practice`)
-- [ ] Automated Bot Curve Generation (4 curves meeting CV budget)
-- [ ] Bot Decision Engine (`AiOpponentService` with Trend Follower & Contrarian RSI personalities)
-- [ ] Frontend Practice Actions ("Practice against AI" mode)
-
-### Phase 5: Dynamic Trajectory Templates & Volatility Config
-- [ ] Database & Model for Templates (`trajectory_templates` table & `TrajectoryTemplate` model)
-- [ ] Templates Seeder (10 seeded trajectory templates meeting minimum CV variance)
-- [ ] Dynamic Volatility Config (`min_volatility` in `config/duels.php`, exported via `/api/config`)
-- [ ] REST API Integration (`GET /api/duel-templates`)
-- [ ] Write PHPDoc & Update `docs/API_SPECIFICATION.md`
+### Phase 3: Practice Mode & Trajectory Config
+- [x] Single-Player Practice Mode Endpoint (`POST /api/matches/practice`)
+- [x] Automated AI Curve Generation (Sine-wave baseline satisfying minimum CV)
+- [x] Bot Turn Automation (`MatchService::lockTurn` auto-ready for AI player)
+- [x] Trajectory Templates Storage & Seeder (`trajectory_templates` table and 10 templates)
+- [x] Dynamic Volatility Config (`min_volatility` in `config/duels.php`, exported via `/api/config`)
+- [x] Dedoc Scramble OpenAPI Documentation (`/docs/api`)
 
 ---
 
@@ -281,37 +278,35 @@ The primary trading interface provides a clean, unified dashboard layout:
 > This project uses **Dedoc Scramble** (`dedoc/scramble`) for zero-config, automated OpenAPI/Swagger documentation generated directly from native PHP 8 type hints, Form Requests, and Eloquent API Resources.
 
 1. **Dedoc Scramble Setup & REST API Docs (`/docs/api`)**:
-   - Install Scramble via Composer: `composer require dedoc/scramble`.
    - Scramble automatically generates an interactive OpenAPI UI served at `/docs/api`.
-   - **No manual PHPDoc `@OA\` OpenAPI annotations required!** API request/response schemas are derived automatically from:
+   - Request/response schemas are derived automatically from:
      - Form Request validation rules (`SubmitDrawnChartsRequest.php`, `ExecuteTradeRequest.php`).
      - Eloquent API Resources (`MatchResource.php`, `MatchPlayerResource.php`, `InstrumentResource.php`).
-     - Native PHP 8 parameter and return type hints (`public function show(Match $match): MatchResource`).
+     - Native PHP 8 parameter and return type hints (`public function show(GameMatch $match): MatchResource`).
 
 2. **Minimal & Essential Source Code Comments**:
    - Write source code comments **ONLY when strictly necessary** to explain non-obvious business math (e.g. Coefficient of Variation $\text{CV} = \sigma / \mu$ budget validation, Sharpe Ratio calculation) or complex turn state transitions.
-   - Avoid redundant or noisy comments that simply restate self-descriptive native PHP 8 code. Clean, expressive method and variable names should carry primary clarity.
+   - Clean, expressive method and variable names carry primary clarity.
 
 3. **Repository Real-Time & GKE Guides (`docs/`)**:
-   - Scramble handles REST APIs automatically. For WebSocket events and GKE deployment, maintain markdown guides:
-     - `docs/WEBSOCKET_EVENTS.md`: Real-time Reverb WebSocket channel specifications (`private-match.{match_id}`) and event payloads (`MatchTurnReady`, `MatchTurnAdvanced`).
-     - `docs/DEPLOYMENT_GKE.md`: Kubernetes manifests, Helm charts, and GKE HPA scaling configs.
+   - `docs/WEBSOCKET_EVENTS.md`: Real-time Reverb WebSocket channel specifications (`private-match.{match_id}`) and event payloads (`MatchTurnReady`, `MatchTurnAdvanced`).
+   - `docs/DEPLOYMENT_GKE.md`: Kubernetes manifests, Helm charts, and GKE HPA scaling configs.
 
 4. **Walkthrough Generation (`walkthrough.md`)**:
    - Generate or update the `walkthrough.md` artifact after completing implementation phases to summarize code additions, database migration results, and test verification output.
 
 ---
 
-## Verification Plan
+## 7. Verification Plan
 
 ### Automated Tests
-- Backend Test Suite (`./vendor/bin/phpunit`):
+- Backend Test Suite (`./vendor/bin/phpunit` or `php artisan test`):
   - `SubmitDrawnChartsRequestTest`: Verifies CV calculation rejects flatline drawings ($\text{CV} < 0.05$).
   - `IndicatorFactoryTest`: Verifies strategy resolution and error throwing on unregistered slugs.
   - `UserIndicatorTest`: Verifies `User::hasUnlockedIndicator` entitlement checks.
   - `MatchServiceTest`: Verifies turn advancement math, metric tracking, and Best 2-out-of-3 resolution logic.
 
 ### Manual Verification
-- Verify elastic spring-warp animation on flat drawing release in `DuelPrep.jsx`.
-- Inspect WebSocket real-time event broadcasting (`MatchTurnReady`, `MatchTurnAdvanced`) in browser developer tools.
-- Test instant offline practice match initialization against AI bot opponent via `/api/matches/practice`.
+- Inspect Dedoc Scramble interactive documentation at `/docs/api`.
+- Verify WebSocket real-time event broadcasting (`MatchTurnReady`, `MatchTurnAdvanced`) via Laravel Reverb.
+- Test practice match initialization and turn progression against AI bot opponent via `/api/matches/practice`.

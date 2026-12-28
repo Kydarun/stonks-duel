@@ -1,0 +1,44 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Stonks Duel"
+config/description="1v1 Real-Time Competitive Financial Arcade Duel"
+run/main_scene="res://scenes/views/MainLobby.tscn"
+config/features=PackedStringArray("4.6", "Mobile")
+
+[autoload]
+
+GameStateManager="*res://scripts/autoloads/GameStateManager.gd"
+NetworkManager="*res://scripts/autoloads/NetworkManager.gd"
+ReverbClient="*res://scripts/autoloads/ReverbClient.gd"
+MatchmakingManager="*res://scripts/autoloads/MatchmakingManager.gd"
+ChiptuneAudioManager="*res://scripts/autoloads/ChiptuneAudioManager.gd"
+
+[display]
+
+window/size/viewport_width=768
+window/size/viewport_height=1376
+window/size/window_width_override=460
+window/size/window_height_override=824
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep_width"
+window/handheld/orientation=1
+
+[gui]
+
+theme/custom_font="res://assets/fonts/PressStart2P-Regular.ttf"
+
+[rendering]
+
+textures/canvas_textures/default_texture_filter=0
+renderer/rendering_method="mobile"
+environment/defaults/default_clear_color=Color(0.031, 0.039, 0.063, 1)

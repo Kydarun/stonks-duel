@@ -1,0 +1,129 @@
+{
+  "meta": {
+    "project": "Stonks Duel",
+    "target_engine": "Godot 4",
+    "pixel_scale": "2x native",
+    "description": "Design tokens, color codes, and palette definitions extracted from approved wireframes for UI reassembly."
+  },
+  "colors": {
+    "background_void": {
+      "hex": "#080A10",
+      "rgb": [8, 10, 16],
+      "godot_color": "Color(0.031, 0.039, 0.063, 1.0)",
+      "usage": "Deep background behind price charts, modals, and screen root background."
+    },
+    "panel_dark": {
+      "hex": "#121622",
+      "rgb": [18, 22, 34],
+      "godot_color": "Color(0.071, 0.086, 0.133, 1.0)",
+      "usage": "Base card containers, panels, unpressed button frames, and bottom tab bar."
+    },
+    "panel_elevated": {
+      "hex": "#1A2030",
+      "rgb": [26, 32, 48],
+      "godot_color": "Color(0.102, 0.125, 0.188, 1.0)",
+      "usage": "Header pill bars, rank progress track, docked chip containers, and modal backgrounds."
+    },
+    "border_inactive": {
+      "hex": "#222A3E",
+      "rgb": [34, 42, 62],
+      "godot_color": "Color(0.133, 0.165, 0.243, 1.0)",
+      "usage": "Inactive container borders, chart grid lines, and subtle frame dividers."
+    },
+    "telemetry_cyan": {
+      "hex": "#00E5FF",
+      "rgb": [0, 229, 255],
+      "godot_color": "Color(0.0, 0.898, 1.0, 1.0)",
+      "usage": "Active card borders (Player 1), chart entry line, trajectory points, and cyan glow accents."
+    },
+    "opponent_magenta": {
+      "hex": "#E040FB",
+      "rgb": [224, 64, 251],
+      "godot_color": "Color(0.878, 0.251, 0.984, 1.0)",
+      "usage": "Player 2 card border, VS electric sparks, opponent telemetry, and countdown progress fill."
+    },
+    "bullish_emerald": {
+      "hex": "#00E676",
+      "rgb": [0, 230, 118],
+      "godot_color": "Color(0.0, 0.902, 0.463, 1.0)",
+      "usage": "READY button, LONG/BUY button, positive PnL (+), valid CV budget meter, and victory criteria cards."
+    },
+    "bearish_crimson": {
+      "hex": "#FF1744",
+      "rgb": [255, 23, 68],
+      "godot_color": "Color(1.0, 0.090, 0.267, 1.0)",
+      "usage": "SHORT/SELL button, negative PnL (-), invalid budget warning, and defeat criteria cards."
+    },
+    "trophy_gold": {
+      "hex": "#FFD54F",
+      "rgb": [255, 213, 79],
+      "godot_color": "Color(1.0, 0.835, 0.310, 1.0)",
+      "usage": "DUEL primary button, trophy badge borders, star icons, and countdown clock highlights."
+    },
+    "gem_sapphire": {
+      "hex": "#29B6F6",
+      "rgb": [41, 182, 246],
+      "godot_color": "Color(0.161, 0.714, 0.965, 1.0)",
+      "usage": "Premium gem currency pill and high-tier indicator accents."
+    },
+    "text_primary": {
+      "hex": "#FFFFFF",
+      "rgb": [255, 255, 255],
+      "godot_color": "Color(1.0, 1.0, 1.0, 1.0)",
+      "usage": "Main numeric figures, card titles, button labels, and player usernames."
+    },
+    "text_muted": {
+      "hex": "#90A4AE",
+      "rgb": [144, 164, 174],
+      "godot_color": "Color(0.565, 0.643, 0.682, 1.0)",
+      "usage": "Subtitles, inactive tab labels, secondary metrics, and disabled options."
+    },
+    "text_dark_button": {
+      "hex": "#080A10",
+      "rgb": [8, 10, 16],
+      "godot_color": "Color(0.031, 0.039, 0.063, 1.0)",
+      "usage": "Dark text labels on bright emerald, gold, or cyan buttons."
+    }
+  },
+  "ui_components": {
+    "button_ready": {
+      "bg_normal": "#00E676",
+      "bg_pressed": "#00B248",
+      "border": "#004D20",
+      "text": "#080A10"
+    },
+    "button_duel": {
+      "bg_normal": "#FFD54F",
+      "bg_pressed": "#FFA000",
+      "border": "#5D4037",
+      "text": "#080A10"
+    },
+    "button_short": {
+      "bg_normal": "#FF1744",
+      "bg_pressed": "#C51162",
+      "border": "#5C0011",
+      "text": "#FFFFFF"
+    },
+    "button_neutral": {
+      "bg_normal": "#1A2030",
+      "bg_pressed": "#121622",
+      "border": "#222A3E",
+      "text": "#FFFFFF"
+    },
+    "card_p1": {
+      "bg": "#121622",
+      "border": "#00E5FF",
+      "glow": "#00E5FF44"
+    },
+    "card_p2": {
+      "bg": "#121622",
+      "border": "#E040FB",
+      "glow": "#E040FB44"
+    },
+    "pill_trophy": {
+      "bg": "#121622",
+      "border": "#FFD54F",
+      "text": "#FFD54F"
+    }
+  }
+}

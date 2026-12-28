@@ -1,0 +1,17 @@
+{
+  "name": "stonks-duel",
+  "version": "1.0.0",
+  "description": "16-Bit Retro Arcade Financial Trading Duel Game",
+  "main": "index.js",
+  "scripts": {
+    "dev:backend": "cd backend && php artisan serve --port=8000",
+    "dev:reverb": "cd backend && php artisan reverb:start",
+    "dev:game": "godot --path client/ 2>/dev/null || /Applications/Godot.app/Contents/MacOS/Godot --path client/",
+    "dev": "concurrently -k -n \"BACKEND,GAME\" -c \"cyan,magenta\" \"npm:dev:backend\" \"npm:dev:game\"",
+    "dev:all": "concurrently -k -n \"BACKEND,REVERB,GAME\" -c \"cyan,yellow,magenta\" \"npm:dev:backend\" \"npm:dev:reverb\" \"npm:dev:game\"",
+    "start": "npm run dev"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  }
+}

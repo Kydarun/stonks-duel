@@ -1,0 +1,380 @@
+extends Control
+
+var _top_bar: DuelTopBar
+var _title_lbl: Label
+var _price_top_lbl: Label
+var _price_bot_lbl: Label
+var _chg_top_lbl: Label
+var _chg_bot_lbl: Label
+var _pnl_badge_lbl: Label
+var _timer_lbl: Label
+var _turn_toast: Label
+var _chart: ChartRenderer2D
+var _slider: SteppedSlider
+var _chip_buttons: Array[Button] = []
+var _chip_val_labels: Array[Label] = []
+var _peeking_title: Label
+
+var _turn_timer: float = 30.0
+var _locking: bool = false
+
+
+func _ready() -> void:
+	_build_ui()
+	GameStateManager.asset_selected.connect(func(_i: int) -> void: _refresh_ui())
+	GameStateManager.telemetry_updated.connect(_refresh_ui)
+	GameStateManager.charts_updated.connect(_refresh_ui)
+	GameStateManager.allocation_changed.connect(func(p: int) -> void:
+		if _slider != null:
+			_slider.set_percent(p)
+	)
+	_refresh_ui()
+
+
+func _process(delta: float) -> void:
+	if _locking:
+		return
+	_turn_timer = maxf(0.0, _turn_timer - delta)
+	var secs := int(ceil(_turn_timer))
+	if _timer_lbl != null:
+		_timer_lbl.text = "%ds" % secs
+	if _top_bar != null:
+		_top_bar.update_telemetry(
+			GameStateManager.p1_nav,
+			GameStateManager.p2_nav,
+			"TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns],
+			"00:%02d" % secs
+		)
+	if _turn_timer <= 0.0:
+		_on_lock_turn()
+
+
+func _on_trade(side: String) -> void:
+	ChiptuneAudioManager.play_trade(side == "BUY")
+	var res := GameStateManager.execute_local_trade(side)
+	if not bool(res.get("ok", false)):
+		_flash_toast(str(res.get("reason", "Order failed")), Color("#FF6B8A"))
+		return
+	var sym := str(GameStateManager.assets_state[GameStateManager.active_asset_index]["short_label"])
+	_flash_toast("%s %s (%d%%)" % [side, sym, GameStateManager.allocation_percent], Color("#77F7B5") if side == "BUY" else Color("#FF6B8A"))
+	if not GameStateManager.match_id.is_empty() and not str(res.get("instrument_id", "")).is_empty():
+		NetworkManager.execute_trade(
+			GameStateManager.match_id,
+			str(res["instrument_id"]),
+			side,
+			float(res["quantity"]),
+			float(res["price"])
+		)
+
+
+func _on_lock_turn() -> void:
+	if _locking:
+		return
+	_locking = true
+	ChiptuneAudioManager.play_lock()
+	if not GameStateManager.match_id.is_empty():
+		NetworkManager.lock_turn(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
+			if ok:
+				GameStateManager.apply_match_payload(payload)
+				var data: Dictionary = payload.get("data", payload)
+				if str(data.get("status", "")) == "COMPLETED":
+					GameStateManager.go_to_screen(5)
+					return
+				_turn_timer = 30.0
+				_locking = false
+				_refresh_ui()
+			else:
+				_advance_offline()
+		)
+	else:
+		_advance_offline()
+
+
+func _advance_offline() -> void:
+	var finished := GameStateManager.advance_local_turn()
+	if finished:
+		GameStateManager.go_to_screen(5)
+		return
+	_turn_timer = 30.0
+	_locking = false
+	_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
+	_refresh_ui()
+
+
+func _flash_toast(msg: String, col: Color) -> void:
+	if _turn_toast == null:
+		return
+	_turn_toast.text = msg
+	_turn_toast.add_theme_color_override("font_color", col)
+	_turn_toast.visible = true
+	var t := get_tree().create_timer(1.6)
+	t.timeout.connect(func() -> void:
+		if _turn_toast != null:
+			_turn_toast.visible = false
+	)
+
+
+func _build_ui() -> void:
+	var bg := CyberBackground.new()
+	bg.size = Vector2(768, 1376)
+	add_child(bg)
+
+	_top_bar = DuelTopBar.new()
+	_top_bar.phase_text = "TURN 1/%d" % GameStateManager.max_turns
+	_top_bar.timer_text = "00:30"
+	_top_bar.size = Vector2(768, 200)
+	add_child(_top_bar)
+
+	var peek_card := UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0E0B1A"), Color("#E632A8"), 3, 18, 0.45, 10),
+		Vector2(660, 290),
+		Vector2(220, 560)
+	)
+	add_child(peek_card)
+	_peeking_title = UIStyleFactory.make_label("TSL", 22, Color("#DCE6F5"), true)
+	_peeking_title.position = Vector2(22, 26)
+	_peeking_title.size = Vector2(120, 32)
+	peek_card.add_child(_peeking_title)
+	var peek_sub := UIStyleFactory.make_label("ASSET", 14, Color("#8899B0"), false)
+	peek_sub.position = Vector2(24, 62)
+	peek_sub.size = Vector2(100, 24)
+	peek_card.add_child(peek_sub)
+	var peek_chart := ChartRenderer2D.new()
+	peek_chart.is_peeking = true
+	peek_chart.accent_color = Color("#E632A8")
+	peek_chart.position = Vector2(18, 120)
+	peek_chart.size = Vector2(180, 340)
+	peek_card.add_child(peek_chart)
+	var peek_bot := UIStyleFactory.make_label("TSL", 28, Color("#E632A8"), true)
+	peek_bot.position = Vector2(22, 488)
+	peek_bot.size = Vector2(120, 40)
+	peek_card.add_child(peek_bot)
+
+	var card := UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0B1120"), Color("#4AF5FF"), 4, 20, 0.65, 16),
+		Vector2(140, 260),
+		Vector2(488, 622)
+	)
+	add_child(card)
+
+	_title_lbl = UIStyleFactory.make_label("BTC/USD - ASSET 1/4", 19, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	_title_lbl.position = Vector2(18, 22)
+	_title_lbl.size = Vector2(452, 34)
+	card.add_child(_title_lbl)
+
+	var p_hdr := UIStyleFactory.make_label("PRICE", 16, Color("#DCE6F5"), false)
+	p_hdr.position = Vector2(26, 86)
+	p_hdr.size = Vector2(120, 24)
+	card.add_child(p_hdr)
+
+	var chg_hdr := UIStyleFactory.make_label("24H CHG", 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	chg_hdr.position = Vector2(316, 86)
+	chg_hdr.size = Vector2(146, 24)
+	card.add_child(chg_hdr)
+
+	_price_top_lbl = UIStyleFactory.make_label("$64,200.00", 28, Color("#4CF7FF"), true)
+	_price_top_lbl.position = Vector2(24, 114)
+	_price_top_lbl.size = Vector2(310, 42)
+	card.add_child(_price_top_lbl)
+
+	_chg_top_lbl = UIStyleFactory.make_label("+4.1%", 21, Color("#56F59C"), true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_chg_top_lbl.position = Vector2(330, 116)
+	_chg_top_lbl.size = Vector2(134, 38)
+	card.add_child(_chg_top_lbl)
+
+	_chart = ChartRenderer2D.new()
+	_chart.position = Vector2(26, 174)
+	_chart.size = Vector2(436, 332)
+	card.add_child(_chart)
+
+	_price_bot_lbl = UIStyleFactory.make_label("$64,200.00", 26, Color("#4CF7FF"), true)
+	_price_bot_lbl.position = Vector2(26, 520)
+	_price_bot_lbl.size = Vector2(290, 40)
+	card.add_child(_price_bot_lbl)
+
+	var chg_bot_hdr := UIStyleFactory.make_label("24H CHG", 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	chg_bot_hdr.position = Vector2(316, 514)
+	chg_bot_hdr.size = Vector2(146, 24)
+	card.add_child(chg_bot_hdr)
+
+	_chg_bot_lbl = UIStyleFactory.make_label("+4.1%", 20, Color("#56F59C"), true, HORIZONTAL_ALIGNMENT_RIGHT)
+	_chg_bot_lbl.position = Vector2(326, 542)
+	_chg_bot_lbl.size = Vector2(138, 32)
+	card.add_child(_chg_bot_lbl)
+
+	var t_start := UIStyleFactory.make_label("9:30", 15, Color("#DCE6F5"), false)
+	t_start.position = Vector2(26, 582)
+	t_start.size = Vector2(80, 24)
+	card.add_child(t_start)
+
+	var t_end := UIStyleFactory.make_label("16:00", 15, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	t_end.position = Vector2(382, 582)
+	t_end.size = Vector2(80, 24)
+	card.add_child(t_end)
+
+	_turn_toast = UIStyleFactory.make_label("", 17, Color("#56F8FF"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	_turn_toast.position = Vector2(140, 218)
+	_turn_toast.size = Vector2(488, 32)
+	_turn_toast.visible = false
+	add_child(_turn_toast)
+
+	var pnl_pill := UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0E3B25"), Color("#2BF58E"), 3, 22, 0.65, 12),
+		Vector2(566, 616),
+		Vector2(160, 46)
+	)
+	add_child(pnl_pill)
+	_pnl_badge_lbl = UIStyleFactory.make_label("$0", 18, Color("#8EFFC0"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	_pnl_badge_lbl.position = Vector2(6, 2)
+	_pnl_badge_lbl.size = Vector2(148, 42)
+	pnl_pill.add_child(_pnl_badge_lbl)
+
+	var chip_w := 162.0
+	var gap := 12.0
+	var start_x := 42.0
+	_chip_buttons.clear()
+	_chip_val_labels.clear()
+	for i in range(4):
+		var btn := Button.new()
+		btn.position = Vector2(start_x + float(i) * (chip_w + gap), 904)
+		btn.size = Vector2(chip_w, 82)
+		btn.text = ""
+		var idx := i
+		btn.pressed.connect(func() -> void: GameStateManager.select_asset(idx))
+		add_child(btn)
+		_chip_buttons.append(btn)
+
+		var name_lbl := UIStyleFactory.make_label("%d. %s" % [i + 1, GameStateManager.assets_state[i]["short_label"]], 17, Color.WHITE, false, HORIZONTAL_ALIGNMENT_CENTER)
+		name_lbl.position = Vector2(4, 10)
+		name_lbl.size = Vector2(chip_w - 8, 28)
+		name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(name_lbl)
+
+		var v_lbl := UIStyleFactory.make_label("FLAT", 18, Color("#8B9BB0"), false, HORIZONTAL_ALIGNMENT_CENTER)
+		v_lbl.position = Vector2(4, 42)
+		v_lbl.size = Vector2(chip_w - 8, 28)
+		v_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		btn.add_child(v_lbl)
+		_chip_val_labels.append(v_lbl)
+
+	var alloc_hdr := UIStyleFactory.make_label("CAPITAL ALLOCATION", 21, Color.WHITE, true)
+	alloc_hdr.position = Vector2(48, 1006)
+	alloc_hdr.size = Vector2(560, 34)
+	add_child(alloc_hdr)
+
+	_slider = SteppedSlider.new()
+	_slider.position = Vector2(36, 1052)
+	_slider.size = Vector2(696, 86)
+	_slider.value_changed.connect(func(p: int) -> void: GameStateManager.set_allocation(p))
+	add_child(_slider)
+
+	var buy_btn := Button.new()
+	buy_btn.position = Vector2(44, 1184)
+	buy_btn.size = Vector2(214, 128)
+	buy_btn.text = "LONG/\nBUY"
+	UIStyleFactory.apply_arcade_button(
+		buy_btn,
+		UIStyleFactory.neon_outline_button(Color("#082D1F"), Color("#00F07A"), 14, 10, 0.65),
+		UIStyleFactory.neon_outline_button(Color("#062117"), Color("#00C866"), 14, 4, 0.3),
+		UIStyleFactory.neon_outline_button(Color("#0E422E"), Color("#3DFFA0"), 14, 10, 0.8),
+		Color("#5EFCA4"),
+		24
+	)
+	buy_btn.pressed.connect(func() -> void: _on_trade("BUY"))
+	add_child(buy_btn)
+
+	var sell_btn := Button.new()
+	sell_btn.position = Vector2(278, 1184)
+	sell_btn.size = Vector2(214, 128)
+	sell_btn.text = "SHORT/\nSELL"
+	UIStyleFactory.apply_arcade_button(
+		sell_btn,
+		UIStyleFactory.neon_outline_button(Color("#320E19"), Color("#FF2A5E"), 14, 10, 0.65),
+		UIStyleFactory.neon_outline_button(Color("#240912"), Color("#D41E4B"), 14, 4, 0.3),
+		UIStyleFactory.neon_outline_button(Color("#471323"), Color("#FF5680"), 14, 10, 0.8),
+		Color("#FF688A"),
+		22
+	)
+	sell_btn.pressed.connect(func() -> void: _on_trade("SHORT"))
+	add_child(sell_btn)
+
+	var lock_btn := Button.new()
+	lock_btn.position = Vector2(512, 1184)
+	lock_btn.size = Vector2(212, 128)
+	lock_btn.text = "LOCK\nTURN"
+	UIStyleFactory.apply_arcade_button(
+		lock_btn,
+		UIStyleFactory.neon_outline_button(Color("#2F220B"), Color("#F5B841"), 14, 10, 0.65),
+		UIStyleFactory.neon_outline_button(Color("#211807"), Color("#D99B28"), 14, 4, 0.3),
+		UIStyleFactory.neon_outline_button(Color("#423010"), Color("#FFD470"), 14, 10, 0.8),
+		Color("#F5C35C"),
+		23
+	)
+	lock_btn.pressed.connect(_on_lock_turn)
+	add_child(lock_btn)
+
+	_timer_lbl = UIStyleFactory.make_label("30s", 22, Color("#F5C35C"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	_timer_lbl.position = Vector2(512, 1326)
+	_timer_lbl.size = Vector2(212, 34)
+	add_child(_timer_lbl)
+
+
+func _refresh_ui() -> void:
+	var idx := GameStateManager.active_asset_index
+	var asset := GameStateManager.assets_state[idx]
+	_title_lbl.text = "%s - ASSET %d/4" % [asset["pair"], idx + 1]
+	_peeking_title.text = str(asset["peeking_name"]).left(3)
+
+	var price := float(asset["price"])
+	var price_str := UIStyleFactory.format_money(price, true)
+	_price_top_lbl.text = price_str
+	_price_bot_lbl.text = price_str
+
+	var chg := float(asset["change_pct"])
+	var chg_str := ("+%.1f%%" % chg) if chg >= 0.0 else ("%.1f%%" % chg)
+	var chg_col := Color("#56F59C") if chg >= 0.0 else Color("#FF5B7A")
+	_chg_top_lbl.text = chg_str
+	_chg_bot_lbl.text = chg_str
+	_chg_top_lbl.add_theme_color_override("font_color", chg_col)
+	_chg_bot_lbl.add_theme_color_override("font_color", chg_col)
+
+	var pnl := float(asset["pnl"])
+	_pnl_badge_lbl.text = ("+" + UIStyleFactory.format_money(pnl, false)) if pnl > 0.0 else UIStyleFactory.format_money(pnl, false)
+	if idx < GameStateManager.sim_candles.size():
+		_chart.set_candles(GameStateManager.sim_candles[idx], pnl)
+	else:
+		_chart.load_from_anchors(asset["anchors"], pnl)
+	_slider.set_percent(GameStateManager.allocation_percent)
+
+	for i in range(4):
+		var a := GameStateManager.assets_state[i]
+		var apnl := float(a["pnl"])
+		var border := Color("#4A5D76")
+		var bg := Color("#161D2C")
+		var txt := Color("#8B9BB0")
+		var val_str := "FLAT"
+		if apnl > 0.0:
+			border = Color("#4AF5FF") if i == idx else Color("#00E676")
+			bg = Color("#0D262B") if i == idx else Color("#0C261D")
+			txt = Color("#77F7B5")
+			val_str = "+" + UIStyleFactory.format_money(apnl, false)
+		elif apnl < 0.0:
+			border = Color("#FF3B66")
+			bg = Color("#2C101B")
+			txt = Color("#FF6B8A")
+			val_str = UIStyleFactory.format_money(apnl, false)
+		elif absf(float(a["position_qty"])) > 0.00001:
+			border = Color("#4AF5FF") if i == idx else Color("#567090")
+			txt = Color("#56F8FF")
+			val_str = "LONG" if float(a["position_qty"]) > 0.0 else "SHORT"
+		UIStyleFactory.apply_arcade_button(
+			_chip_buttons[i],
+			UIStyleFactory.neon_outline_button(bg, border, 10, 5, 0.50 if i == idx else 0.30),
+			UIStyleFactory.neon_outline_button(bg, border, 10, 2, 0.25),
+			UIStyleFactory.neon_outline_button(bg.lightened(0.08), border, 10, 5, 0.65),
+			Color.WHITE,
+			14,
+			false
+		)
+		_chip_val_labels[i].text = val_str
+		_chip_val_labels[i].add_theme_color_override("font_color", txt)
