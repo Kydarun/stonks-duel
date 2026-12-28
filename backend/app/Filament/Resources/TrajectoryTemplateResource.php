@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Models\TrajectoryTemplate;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -26,7 +28,10 @@ class TrajectoryTemplateResource extends Resource
                     ->maxLength(255),
                 Forms\Components\ColorPicker::make('color')
                     ->default('#10B981'),
-                Forms\Components\KeyValue::make('multipliers')
+                Forms\Components\Textarea::make('multipliers')
+                    ->formatStateUsing(fn ($state) => is_array($state) ? json_encode($state) : $state)
+                    ->dehydrateStateUsing(fn ($state) => is_string($state) && $state !== '' ? json_decode($state, true) : [])
+                    ->rows(4)
                     ->columnSpanFull(),
             ]);
     }
@@ -35,14 +40,14 @@ class TrajectoryTemplateResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name')->bold()->searchable(),
+                Tables\Columns\TextColumn::make('name')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\ColorColumn::make('color'),
-                Tables\Columns\TextColumn::make('created_at')->dateTime(),
+                Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable(),
             ])
             ->filters([])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 

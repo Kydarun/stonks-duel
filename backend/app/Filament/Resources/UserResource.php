@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Models\User;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -28,6 +30,42 @@ class UserResource extends Resource
                     ->email()
                     ->required()
                     ->maxLength(255),
+                Forms\Components\Select::make('avatar')
+                    ->options([
+                        'avatar_bull_runner' => 'Bull Runner',
+                        'avatar_bear_raider' => 'Bear Raider',
+                    ])
+                    ->default('avatar_bull_runner')
+                    ->required(),
+                Forms\Components\TextInput::make('coins')
+                    ->numeric()
+                    ->default(0)
+                    ->required(),
+                Forms\Components\TextInput::make('gems')
+                    ->numeric()
+                    ->default(0)
+                    ->required(),
+                Forms\Components\TextInput::make('trophies')
+                    ->numeric()
+                    ->default(0)
+                    ->required(),
+                Forms\Components\TextInput::make('level')
+                    ->numeric()
+                    ->minValue(1)
+                    ->default(1)
+                    ->required(),
+                Forms\Components\TextInput::make('xp')
+                    ->numeric()
+                    ->minValue(0)
+                    ->default(0)
+                    ->required(),
+                Forms\Components\Toggle::make('is_guest')
+                    ->label('Guest Account')
+                    ->default(false),
+                Forms\Components\TextInput::make('google_id')
+                    ->label('Google ID')
+                    ->disabled()
+                    ->maxLength(255),
                 Forms\Components\DateTimePicker::make('email_verified_at'),
             ]);
     }
@@ -36,14 +74,20 @@ class UserResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('name')->bold()->searchable(),
+                Tables\Columns\TextColumn::make('name')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('email')->searchable(),
-                Tables\Columns\TextColumn::make('created_at')->dateTime(),
+                Tables\Columns\TextColumn::make('avatar')->badge(),
+                Tables\Columns\TextColumn::make('level')->sortable(),
+                Tables\Columns\TextColumn::make('trophies')->sortable(),
+                Tables\Columns\TextColumn::make('coins')->sortable(),
+                Tables\Columns\TextColumn::make('gems')->sortable(),
+                Tables\Columns\IconColumn::make('is_guest')->label('Guest')->boolean(),
+                Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable(),
             ])
             ->filters([])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 

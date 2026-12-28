@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Models\Indicator;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -39,14 +41,14 @@ class IndicatorResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('slug')->bold()->searchable(),
+                Tables\Columns\TextColumn::make('slug')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('name')->searchable(),
                 Tables\Columns\IconColumn::make('is_default')->boolean(),
             ])
             ->filters([])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 

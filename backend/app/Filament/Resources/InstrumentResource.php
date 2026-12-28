@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Models\Instrument;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -48,21 +50,24 @@ class InstrumentResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('symbol')->bold()->searchable(),
+                Tables\Columns\TextColumn::make('symbol')->weight('bold')->searchable()->sortable(),
                 Tables\Columns\TextColumn::make('name')->searchable(),
-                Tables\Columns\BadgeColumn::make('asset_type')->colors([
-                    'primary' => 'Stock',
-                    'success' => 'Forex',
-                    'warning' => 'Commodity',
-                    'danger' => 'Crypto',
-                ]),
-                Tables\Columns\TextColumn::make('base_price')->money('USD'),
+                Tables\Columns\TextColumn::make('asset_type')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'Stock' => 'info',
+                        'Forex' => 'success',
+                        'Commodity' => 'warning',
+                        'Crypto' => 'danger',
+                        default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('base_price')->money('USD')->sortable(),
                 Tables\Columns\TextColumn::make('real_world_equivalent'),
             ])
             ->filters([])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 

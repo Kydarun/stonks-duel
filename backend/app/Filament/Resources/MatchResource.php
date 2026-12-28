@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Models\GameMatch;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
@@ -29,6 +31,9 @@ class MatchResource extends Resource
                         'COMPLETED' => 'COMPLETED',
                     ])
                     ->required(),
+                Forms\Components\TextInput::make('arena')
+                    ->maxLength(255)
+                    ->default('THE BASEMENT GARAGE'),
                 Forms\Components\TextInput::make('current_turn')
                     ->numeric()
                     ->required(),
@@ -38,6 +43,11 @@ class MatchResource extends Resource
                 Forms\Components\TextInput::make('warmup_steps')
                     ->numeric()
                     ->required(),
+                Forms\Components\Textarea::make('scorecard')
+                    ->formatStateUsing(fn ($state) => is_array($state) ? json_encode($state, JSON_PRETTY_PRINT) : $state)
+                    ->dehydrateStateUsing(fn ($state) => is_string($state) && $state !== '' ? json_decode($state, true) : null)
+                    ->rows(6)
+                    ->columnSpanFull(),
             ]);
     }
 
@@ -45,22 +55,26 @@ class MatchResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('id')->bold()->label('Match UUID')->searchable(),
-                Tables\Columns\BadgeColumn::make('status')->colors([
-                    'warning' => 'MATCHMAKING',
-                    'primary' => 'PREPARATION',
-                    'success' => 'TRADING',
-                    'secondary' => 'COMPLETED',
-                ]),
-                Tables\Columns\TextColumn::make('current_turn'),
+                Tables\Columns\TextColumn::make('id')->weight('bold')->label('Match UUID')->searchable()->copyable(),
+                Tables\Columns\TextColumn::make('status')
+                    ->badge()
+                    ->color(fn (string $state): string => match ($state) {
+                        'MATCHMAKING' => 'warning',
+                        'PREPARATION' => 'info',
+                        'TRADING' => 'success',
+                        'COMPLETED' => 'gray',
+                        default => 'gray',
+                    }),
+                Tables\Columns\TextColumn::make('arena')->searchable(),
+                Tables\Columns\TextColumn::make('current_turn')->label('Turn'),
                 Tables\Columns\TextColumn::make('max_turns'),
                 Tables\Columns\TextColumn::make('warmup_steps'),
-                Tables\Columns\TextColumn::make('created_at')->dateTime(),
+                Tables\Columns\TextColumn::make('created_at')->dateTime()->sortable(),
             ])
             ->filters([])
-            ->actions([
-                Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+            ->recordActions([
+                EditAction::make(),
+                DeleteAction::make(),
             ]);
     }
 
