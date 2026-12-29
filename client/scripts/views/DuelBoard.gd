@@ -107,7 +107,7 @@ func _on_lock_turn() -> void:
 	if _locking:
 		return
 	_locking = true
-	_locked_turn_number = GameStateManager.current_turn
+	_locked_turn_number = GameStateManager.server_turn
 	ChiptuneAudioManager.play_lock()
 	if not GameStateManager.match_id.is_empty():
 		NetworkManager.lock_turn(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
@@ -117,10 +117,11 @@ func _on_lock_turn() -> void:
 				if str(data.get("status", "")) == "COMPLETED":
 					_show_match_ended_and_proceed()
 					return
-				if GameStateManager.current_turn > _locked_turn_number:
+				if GameStateManager.server_turn > _locked_turn_number:
 					_turn_timer = 30.0
 					_last_tick_sec = 6
 					_locking = false
+					_flash_toast(LocalizationManager.tf("phase_turn_fmt", [GameStateManager.current_turn, GameStateManager.max_turns]), Color("#56F8FF"))
 					_refresh_ui()
 				else:
 					_flash_toast(LocalizationManager.t("waiting_rival"), Color("#FFD54F"))

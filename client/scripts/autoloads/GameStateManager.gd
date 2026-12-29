@@ -143,6 +143,7 @@ var p2_sharpe: float = 0.0
 var active_asset_index: int = 0
 var allocation_percent: int = 50
 var current_turn: int = 1
+var server_turn: int = 0
 var selected_template: String = "BULL RUN"
 var match_id: String = ""
 var human_player_id: String = ""
@@ -225,6 +226,7 @@ func reset_match_assets() -> void:
 	allocation_percent = 50
 	selected_template = "BULL RUN"
 	current_turn = 1
+	server_turn = 0
 	p1_cash = STARTING_CASH
 	p1_nav = STARTING_CASH
 	p1_peak_nav = STARTING_CASH
@@ -314,7 +316,8 @@ func apply_match_payload(payload: Dictionary) -> void:
 	if data.has("warmup_steps"):
 		warmup_steps = int(data["warmup_steps"])
 	if data.has("current_turn"):
-		current_turn = maxi(1, int(data["current_turn"]))
+		server_turn = int(data["current_turn"])
+		current_turn = clampi(server_turn + 1, 1, max_turns)
 
 	var instruments: Variant = data.get("instruments", [])
 	if instruments is Array and instruments.size() > 0:
