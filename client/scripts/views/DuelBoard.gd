@@ -16,6 +16,8 @@ var _chart: ChartRenderer2D
 var _slider: SteppedSlider
 var _chip_buttons: Array[Button] = []
 var _chip_val_labels: Array[Label] = []
+var _buy_btn: Button
+var _sell_btn: Button
 var _card: Panel
 var _left_peek_card: Panel
 var _left_peek_title: Label
@@ -497,35 +499,35 @@ func _build_ui() -> void:
 	_slider.value_changed.connect(func(p: int) -> void: GameStateManager.set_allocation(p))
 	add_child(_slider)
 
-	var buy_btn := Button.new()
-	buy_btn.position = Vector2(44, 1184)
-	buy_btn.size = Vector2(214, 128)
-	buy_btn.text = LocalizationManager.t("buy_btn")
+	_buy_btn = Button.new()
+	_buy_btn.position = Vector2(44, 1184)
+	_buy_btn.size = Vector2(214, 128)
+	_buy_btn.text = LocalizationManager.t("buy_btn")
 	UIStyleFactory.apply_arcade_button(
-		buy_btn,
+		_buy_btn,
 		UIStyleFactory.neon_outline_button(Color("#082D1F"), Color("#00F07A"), 14, 10, 0.65),
 		UIStyleFactory.neon_outline_button(Color("#062117"), Color("#00C866"), 14, 4, 0.3),
 		UIStyleFactory.neon_outline_button(Color("#0E422E"), Color("#3DFFA0"), 14, 10, 0.8),
 		Color("#5EFCA4"),
 		24
 	)
-	buy_btn.pressed.connect(func() -> void: _on_trade("BUY"))
-	add_child(buy_btn)
+	_buy_btn.pressed.connect(func() -> void: _on_trade("BUY"))
+	add_child(_buy_btn)
 
-	var sell_btn := Button.new()
-	sell_btn.position = Vector2(278, 1184)
-	sell_btn.size = Vector2(214, 128)
-	sell_btn.text = LocalizationManager.t("short_btn")
+	_sell_btn = Button.new()
+	_sell_btn.position = Vector2(278, 1184)
+	_sell_btn.size = Vector2(214, 128)
+	_sell_btn.text = LocalizationManager.t("short_btn")
 	UIStyleFactory.apply_arcade_button(
-		sell_btn,
+		_sell_btn,
 		UIStyleFactory.neon_outline_button(Color("#320E19"), Color("#FF2A5E"), 14, 10, 0.65),
 		UIStyleFactory.neon_outline_button(Color("#240912"), Color("#D41E4B"), 14, 4, 0.3),
 		UIStyleFactory.neon_outline_button(Color("#471323"), Color("#FF5680"), 14, 10, 0.8),
 		Color("#FF688A"),
 		22
 	)
-	sell_btn.pressed.connect(func() -> void: _on_trade("SHORT"))
-	add_child(sell_btn)
+	_sell_btn.pressed.connect(func() -> void: _on_trade("SHORT"))
+	add_child(_sell_btn)
 
 	var lock_btn := Button.new()
 	lock_btn.position = Vector2(512, 1184)
@@ -633,6 +635,11 @@ func _refresh_ui() -> void:
 	_chg_bot_lbl.add_theme_color_override("font_color", chg_col)
 
 	var pnl := float(asset["pnl"])
+	var active_qty := float(asset["position_qty"])
+	if _buy_btn != null:
+		_buy_btn.text = LocalizationManager.t("cover_close_btn") if active_qty < -0.00001 else LocalizationManager.t("buy_btn")
+	if _sell_btn != null:
+		_sell_btn.text = LocalizationManager.t("sell_close_btn") if active_qty > 0.00001 else LocalizationManager.t("short_btn")
 	_pnl_badge_lbl.text = ("+" + UIStyleFactory.format_money(pnl, false)) if pnl > 0.0 else UIStyleFactory.format_money(pnl, false)
 	_update_indicator_signal(idx)
 	if idx < GameStateManager.sim_candles.size():
