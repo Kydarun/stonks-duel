@@ -16,6 +16,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Stonks Duel">
   <link rel="apple-touch-icon" href="index.icon.png">
+  <link rel="manifest" href="index.manifest.json">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Stonks Duel">
@@ -162,6 +163,12 @@
 
   <script src="$GODOT_URL"></script>
   <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('index.service.worker.js').catch(function () {});
+      });
+    }
+
     (function () {
       const OrigAC = window.AudioContext || window.webkitAudioContext;
       if (!OrigAC) return;
