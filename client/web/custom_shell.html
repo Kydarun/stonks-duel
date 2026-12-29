@@ -140,6 +140,37 @@
       0%, 100% { box-shadow: 0 0 14px rgba(0, 240, 122, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
       50% { box-shadow: 0 0 26px rgba(0, 240, 122, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
     }
+    #maintenance-box {
+      display: none;
+      text-align: center;
+      padding: 6px 2px 2px;
+    }
+    .maint-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #FFD54F;
+      margin-bottom: 10px;
+    }
+    .maint-msg {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #DCE8F6;
+      margin-bottom: 14px;
+    }
+    #maint-retry {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 2px solid #00E5FF;
+      background: #0E2A33;
+      color: #56F8FF;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+    }
   </style>
   $GODOT_HEAD_INCLUDE
 </head>
@@ -156,6 +187,11 @@
         <div id="status-bar"></div>
       </div>
       <button id="tap-to-play" type="button">TAP TO PLAY</button>
+      <div id="maintenance-box">
+        <div class="maint-title">UNDER MAINTENANCE</div>
+        <div class="maint-msg" id="maint-msg">We're upgrading the arena! Please check back shortly.</div>
+        <button id="maint-retry" type="button">RETRY</button>
+      </div>
       <div id="status-notice"></div>
       <div id="status-version">__APP_VERSION__</div>
     </div>
@@ -220,6 +256,9 @@
     const loaderMetaEl = document.getElementById('loader-meta');
     const barTrackEl = document.getElementById('bar-track');
     const playBtnEl = document.getElementById('tap-to-play');
+    const maintBoxEl = document.getElementById('maintenance-box');
+    const maintMsgEl = document.getElementById('maint-msg');
+    const maintRetryEl = document.getElementById('maint-retry');
     const canvasEl = document.getElementById('canvas');
 
     function setProgress(current, total) {
@@ -233,38 +272,57 @@
       }
     }
 
-    engine.startGame({
-      onProgress: function (current, total) {
-        setProgress(current, total);
-      }
-    }).then(() => {
-      barEl.style.width = '100%';
-      pctEl.textContent = '100%';
-      labelEl.textContent = 'READY!';
-      loaderMetaEl.style.display = 'none';
-      barTrackEl.style.display = 'none';
-      playBtnEl.style.display = 'block';
-      statusEl.style.cursor = 'pointer';
-      let dismissed = false;
-      function enterGame() {
-        if (dismissed) return;
-        dismissed = true;
-        if (window.__unlockAudio) {
-          window.__unlockAudio();
+    function startGodotEngine() {
+      engine.startGame({
+        onProgress: function (current, total) {
+          setProgress(current, total);
         }
-        statusEl.classList.add('hidden');
-        if (canvasEl && typeof canvasEl.focus === 'function') {
-          canvasEl.focus();
+      }).then(() => {
+        barEl.style.width = '100%';
+        pctEl.textContent = '100%';
+        labelEl.textContent = 'READY!';
+        loaderMetaEl.style.display = 'none';
+        barTrackEl.style.display = 'none';
+        playBtnEl.style.display = 'block';
+        statusEl.style.cursor = 'pointer';
+        let dismissed = false;
+        function enterGame() {
+          if (dismissed) return;
+          dismissed = true;
+          if (window.__unlockAudio) {
+            window.__unlockAudio();
+          }
+          statusEl.classList.add('hidden');
+          if (canvasEl && typeof canvasEl.focus === 'function') {
+            canvasEl.focus();
+          }
+          setTimeout(() => statusEl.remove(), 500);
         }
-        setTimeout(() => statusEl.remove(), 500);
-      }
-      playBtnEl.addEventListener('click', enterGame);
-      statusEl.addEventListener('click', enterGame);
-    }, (err) => {
-      noticeEl.textContent = err && err.message ? err.message : String(err);
-      labelEl.textContent = 'LOAD ERROR';
-      console.error(err);
-    });
+        playBtnEl.addEventListener('click', enterGame);
+        statusEl.addEventListener('click', enterGame);
+      }, (err) => {
+        noticeEl.textContent = err && err.message ? err.message : String(err);
+        labelEl.textContent = 'LOAD ERROR';
+        console.error(err);
+      });
+    }
+
+    fetch('/config.json?t=' + Date.now(), { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : {}))
+      .catch(() => ({}))
+      .then((cfg) => {
+        if (cfg && cfg.maintenance_mode === true) {
+          loaderMetaEl.style.display = 'none';
+          barTrackEl.style.display = 'none';
+          if (cfg.maintenance_message) {
+            maintMsgEl.textContent = String(cfg.maintenance_message);
+          }
+          maintBoxEl.style.display = 'block';
+          maintRetryEl.addEventListener('click', () => window.location.reload());
+          return;
+        }
+        startGodotEngine();
+      });
   </script>
   <script type="module" src="https://www.noggles.online/kit/v1/easy.js" data-game="stonks-duel" data-use="rankings"></script>
 </body>

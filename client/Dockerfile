@@ -19,5 +19,7 @@ RUN chmod +x /docker-entrypoint.d/99-runtime-config.sh
 
 ENV API_URL="http://127.0.0.1:8000/api"
 ENV REVERB_WS_URL="ws://127.0.0.1:8080/app/stonks-duel-key"
+ENV MAINTENANCE_MODE="false"
+ENV MAINTENANCE_MESSAGE="We are upgrading the arena! Please check back shortly."
 
 EXPOSE 80
