@@ -10,6 +10,7 @@ const ICON_FOREX := preload("res://assets/ui/icons/asset_forex.png")
 const ICON_GOLD := preload("res://assets/ui/icons/asset_gold.png")
 
 var _countdown: float = 5.0
+var _last_tick_sec: int = 6
 var _transitioned: bool = false
 var _bar: CountdownBar
 var _bar_lbl: Label
@@ -112,6 +113,7 @@ func _pick_asset_icon(asset: Dictionary) -> Texture2D:
 
 func _ready() -> void:
 	_p2_ready = GameStateManager.is_practice_match
+	ChiptuneAudioManager.play_match_found()
 	_build_ui()
 	_update_opponent_button()
 	_ready_poll_timer = Timer.new()
@@ -128,6 +130,9 @@ func _process(delta: float) -> void:
 	if GameStateManager.is_practice_match or GameStateManager.match_id.is_empty():
 		_countdown = maxf(0.0, _countdown - delta)
 		var secs := int(ceil(_countdown))
+		if secs >= 1 and secs <= 5 and secs != _last_tick_sec:
+			_last_tick_sec = secs
+			ChiptuneAudioManager.play_timer_tick(secs)
 		if _bar != null:
 			_bar.progress = clampf(_countdown / 5.0, 0.08, 1.0)
 			_bar.queue_redraw()
@@ -199,7 +204,10 @@ func _poll_match_ready() -> void:
 		if players is Array:
 			for p in players:
 				if p is Dictionary and str(p.get("id", "")) != GameStateManager.human_player_id:
-					_p2_ready = bool(p.get("is_turn_ready", false))
+					var now_ready := bool(p.get("is_turn_ready", false))
+					if now_ready and not _p2_ready:
+						ChiptuneAudioManager.play_turn_ready()
+					_p2_ready = now_ready
 					_update_opponent_button()
 	)
 
@@ -208,7 +216,7 @@ func _on_ready_pressed() -> void:
 	if _p1_ready:
 		return
 	_p1_ready = true
-	ChiptuneAudioManager.play_click()
+	ChiptuneAudioManager.play_turn_ready()
 	if _p1_ready_btn != null:
 		_p1_ready_btn.text = "READY!"
 		_p1_ready_btn.disabled = true

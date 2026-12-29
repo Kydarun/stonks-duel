@@ -38,6 +38,7 @@ func _gui_input(event: InputEvent) -> void:
 					best_idx = i
 			if best_idx != -1:
 				_dragging_index = best_idx
+				ChiptuneAudioManager.play_draw_handle()
 		else:
 			_dragging_index = -1
 	elif event is InputEventMouseMotion and _dragging_index != -1:

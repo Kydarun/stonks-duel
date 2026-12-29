@@ -126,6 +126,7 @@ class ActiveTabBar extends Control:
 
 
 func _ready() -> void:
+	ChiptuneAudioManager.play_lobby_bgm()
 	_build_ui()
 	_queue_poll_timer = Timer.new()
 	_queue_poll_timer.wait_time = 2.0
@@ -653,6 +654,8 @@ func _show_settings_modal() -> void:
 	)
 	sfx_btn.pressed.connect(func() -> void:
 		ChiptuneAudioManager.sfx_enabled = not ChiptuneAudioManager.sfx_enabled
+		if ChiptuneAudioManager.sfx_enabled:
+			ChiptuneAudioManager.play_click()
 		sfx_btn.text = "SFX: " + ("ON" if ChiptuneAudioManager.sfx_enabled else "OFF")
 	)
 	panel.add_child(sfx_btn)
@@ -671,6 +674,7 @@ func _show_settings_modal() -> void:
 	)
 	mus_btn.pressed.connect(func() -> void:
 		ChiptuneAudioManager.music_enabled = not ChiptuneAudioManager.music_enabled
+		ChiptuneAudioManager.play_click()
 		mus_btn.text = "MUSIC: " + ("ON" if ChiptuneAudioManager.music_enabled else "OFF")
 	)
 	panel.add_child(mus_btn)

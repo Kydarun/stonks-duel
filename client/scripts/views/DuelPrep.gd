@@ -14,11 +14,13 @@ var _chip_status_labels: Array[Label] = []
 var _preset_buttons: Array[Button] = []
 var _peeking_title: Label
 var _prep_timer: float = 30.0
+var _last_tick_sec: int = 6
 var _submitting: bool = false
 var _waiting_poll_timer: Timer
 
 
 func _ready() -> void:
+	ChiptuneAudioManager.play_lobby_bgm()
 	_build_ui()
 	GameStateManager.asset_selected.connect(func(_i: int) -> void: _refresh_ui())
 	GameStateManager.charts_updated.connect(_refresh_ui)
@@ -34,6 +36,9 @@ func _process(delta: float) -> void:
 		return
 	_prep_timer = maxf(0.0, _prep_timer - delta)
 	var secs := int(ceil(_prep_timer))
+	if secs >= 1 and secs <= 5 and secs != _last_tick_sec:
+		_last_tick_sec = secs
+		ChiptuneAudioManager.play_timer_tick(secs)
 	if _timer_lbl != null:
 		_timer_lbl.text = "%ds" % secs
 	if _top_bar != null:
@@ -61,6 +66,7 @@ func _on_lock_charts() -> void:
 	if _submitting:
 		return
 	if not GameStateManager.all_charts_valid():
+		ChiptuneAudioManager.play_elastic_warp()
 		if _status_banner != null:
 			_status_banner.text = "All 4 charts need CV >= %.2f!" % GameStateManager.min_volatility_cv
 			_status_banner.visible = true
@@ -83,6 +89,7 @@ func _on_lock_charts() -> void:
 					_waiting_poll_timer.start()
 			elif code == 422:
 				_submitting = false
+				ChiptuneAudioManager.play_elastic_warp()
 				if _status_banner != null:
 					_status_banner.text = str(payload.get("message", "Chart too flat!"))
 					_status_banner.add_theme_color_override("font_color", Color("#FF6B8A"))
@@ -182,7 +189,10 @@ func _build_ui() -> void:
 	left_btn.flat = true
 	left_btn.position = Vector2(68, 536)
 	left_btn.size = Vector2(56, 84)
-	left_btn.pressed.connect(func() -> void: GameStateManager.step_asset(-1))
+	left_btn.pressed.connect(func() -> void:
+		ChiptuneAudioManager.play_carousel_swipe()
+		GameStateManager.step_asset(-1)
+	)
 	add_child(left_btn)
 	var l_icon := TextureRect.new()
 	l_icon.texture = ICON_LEFT
@@ -198,7 +208,10 @@ func _build_ui() -> void:
 	right_btn.flat = true
 	right_btn.position = Vector2(624, 536)
 	right_btn.size = Vector2(44, 84)
-	right_btn.pressed.connect(func() -> void: GameStateManager.step_asset(1))
+	right_btn.pressed.connect(func() -> void:
+		ChiptuneAudioManager.play_carousel_swipe()
+		GameStateManager.step_asset(1)
+	)
 	add_child(right_btn)
 	var r_icon := TextureRect.new()
 	r_icon.texture = ICON_RIGHT
@@ -221,7 +234,10 @@ func _build_ui() -> void:
 		btn.size = Vector2(chip_w, 82)
 		btn.text = ""
 		var idx := i
-		btn.pressed.connect(func() -> void: GameStateManager.select_asset(idx))
+		btn.pressed.connect(func() -> void:
+			ChiptuneAudioManager.play_carousel_swipe()
+			GameStateManager.select_asset(idx)
+		)
 		add_child(btn)
 		_chip_buttons.append(btn)
 
@@ -251,7 +267,10 @@ func _build_ui() -> void:
 		btn.position = Vector2(42.0 + float(i) * 172.0, 1072)
 		btn.size = Vector2(162, 58)
 		btn.text = "[" + pname + "]"
-		btn.pressed.connect(func() -> void: GameStateManager.apply_preset_template(pname))
+		btn.pressed.connect(func() -> void:
+			ChiptuneAudioManager.play_click()
+			GameStateManager.apply_preset_template(pname)
+		)
 		add_child(btn)
 		_preset_buttons.append(btn)
 
@@ -272,7 +291,10 @@ func _build_ui() -> void:
 		Color("#F2556E"),
 		24
 	)
-	reset_btn.pressed.connect(func() -> void: GameStateManager.reset_active_chart())
+	reset_btn.pressed.connect(func() -> void:
+		ChiptuneAudioManager.play_click()
+		GameStateManager.reset_active_chart()
+	)
 	add_child(reset_btn)
 
 	var lock_btn := Button.new()

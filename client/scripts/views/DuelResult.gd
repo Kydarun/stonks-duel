@@ -106,6 +106,9 @@ func _resolve_data() -> Dictionary:
 func _build_ui() -> void:
 	var data := _resolve_data()
 	var p1_won := bool(data["p1_overall_win"])
+	ChiptuneAudioManager.stop_bgm()
+	if p1_won and int(data["reward_coins"]) > 0:
+		ChiptuneAudioManager.play_coin_spill()
 
 	var bg := CyberBackground.new()
 	bg.show_circuit = true
@@ -406,6 +409,7 @@ func _build_ui() -> void:
 		24
 	)
 	play_btn.pressed.connect(func() -> void:
+		ChiptuneAudioManager.play_click()
 		GameStateManager.reset_match_assets()
 		GameStateManager.go_to_screen(2)
 	)
@@ -435,5 +439,8 @@ func _build_ui() -> void:
 		Color("#BFD6E6"),
 		28
 	)
-	lobby_btn.pressed.connect(func() -> void: GameStateManager.go_to_screen(1))
+	lobby_btn.pressed.connect(func() -> void:
+		ChiptuneAudioManager.play_click()
+		GameStateManager.go_to_screen(1)
+	)
 	add_child(lobby_btn)

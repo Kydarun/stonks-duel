@@ -31,6 +31,7 @@ var _drag_start_x: float = 0.0
 var _card_base_x: float = 140.0
 
 var _turn_timer: float = 30.0
+var _last_tick_sec: int = 6
 var _locking: bool = false
 var _locked_turn_number: int = 0
 var _turn_poll_timer: Timer
@@ -38,6 +39,7 @@ var _turn_poll_timer: Timer
 
 func _ready() -> void:
 	_build_ui()
+	ChiptuneAudioManager.play_duel_bgm(GameStateManager.current_turn >= GameStateManager.max_turns - 4)
 	GameStateManager.asset_selected.connect(func(_i: int) -> void: _refresh_ui())
 	GameStateManager.telemetry_updated.connect(_refresh_ui)
 	GameStateManager.charts_updated.connect(_refresh_ui)
@@ -57,6 +59,9 @@ func _process(delta: float) -> void:
 		return
 	_turn_timer = maxf(0.0, _turn_timer - delta)
 	var secs := int(ceil(_turn_timer))
+	if secs >= 1 and secs <= 5 and secs != _last_tick_sec:
+		_last_tick_sec = secs
+		ChiptuneAudioManager.play_timer_tick(secs)
 	if _timer_lbl != null:
 		_timer_lbl.text = "%ds" % secs
 	if _top_bar != null:
@@ -71,17 +76,23 @@ func _process(delta: float) -> void:
 
 
 func _on_trade(side: String) -> void:
-	ChiptuneAudioManager.play_trade(side == "BUY")
 	var res := GameStateManager.execute_local_trade(side)
 	if not bool(res.get("ok", false)):
+		ChiptuneAudioManager.play_click()
 		_flash_toast(str(res.get("reason", "Order failed")), Color("#FF6B8A"))
 		return
 	var sym := str(GameStateManager.assets_state[GameStateManager.active_asset_index]["short_label"])
 	var executed_type := str(res.get("type", side))
+	ChiptuneAudioManager.play_trade(executed_type == "BUY" or executed_type == "COVER")
 	var toast_col := Color("#77F7B5") if (executed_type == "BUY" or executed_type == "COVER") else Color("#FF6B8A")
 	_flash_toast("%s %s (%d%%)" % [executed_type, sym, GameStateManager.allocation_percent], toast_col)
 	if bool(res.get("has_realized", false)):
-		_spawn_realized_pnl_popup(float(res.get("realized_pnl", 0.0)))
+		var realized := float(res.get("realized_pnl", 0.0))
+		if realized >= 0.0:
+			ChiptuneAudioManager.play_coin_spill()
+		else:
+			ChiptuneAudioManager.play_loss_close()
+		_spawn_realized_pnl_popup(realized)
 	if not GameStateManager.match_id.is_empty() and not str(res.get("instrument_id", "")).is_empty():
 		NetworkManager.execute_trade(
 			GameStateManager.match_id,
@@ -108,6 +119,7 @@ func _on_lock_turn() -> void:
 					return
 				if GameStateManager.current_turn > _locked_turn_number:
 					_turn_timer = 30.0
+					_last_tick_sec = 6
 					_locking = false
 					_refresh_ui()
 				else:
@@ -137,6 +149,7 @@ func _poll_for_turn_advance() -> void:
 				_show_match_ended_and_proceed()
 				return
 			_turn_timer = 30.0
+			_last_tick_sec = 6
 			_locking = false
 			_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
 			_refresh_ui()
@@ -149,6 +162,7 @@ func _advance_offline() -> void:
 		_show_match_ended_and_proceed()
 		return
 	_turn_timer = 30.0
+	_last_tick_sec = 6
 	_locking = false
 	_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
 	_refresh_ui()
@@ -169,6 +183,11 @@ func _show_match_ended_and_proceed() -> void:
 	var p1_won := bool(sc.get("p1_overall_win", true))
 	if not sc.has("p1_pts"):
 		p1_won = (str(sc.get("winner_id", "")) == hid) if not hid.is_empty() else (GameStateManager.p1_roi >= GameStateManager.p2_roi)
+	ChiptuneAudioManager.stop_bgm()
+	if p1_won:
+		ChiptuneAudioManager.play_victory()
+	else:
+		ChiptuneAudioManager.play_defeat()
 
 	var overlay := Control.new()
 	overlay.size = Vector2(768, 1376)
@@ -299,6 +318,7 @@ func _build_ui() -> void:
 	lpeek_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	lpeek_hit.pressed.connect(func() -> void:
 		if GameStateManager.active_asset_index > 0:
+			ChiptuneAudioManager.play_carousel_swipe()
 			GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
 	)
 	_left_peek_card.add_child(lpeek_hit)
@@ -334,6 +354,7 @@ func _build_ui() -> void:
 	rpeek_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	rpeek_hit.pressed.connect(func() -> void:
 		if GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
+			ChiptuneAudioManager.play_carousel_swipe()
 			GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
 	)
 	_right_peek_card.add_child(rpeek_hit)
@@ -444,7 +465,10 @@ func _build_ui() -> void:
 		btn.size = Vector2(chip_w, 82)
 		btn.text = ""
 		var idx := i
-		btn.pressed.connect(func() -> void: GameStateManager.select_asset(idx))
+		btn.pressed.connect(func() -> void:
+			ChiptuneAudioManager.play_carousel_swipe()
+			GameStateManager.select_asset(idx)
+		)
 		add_child(btn)
 		_chip_buttons.append(btn)
 
@@ -532,8 +556,10 @@ func _on_card_gui_input(event: InputEvent) -> void:
 			_drag_active = false
 			var dx: float = event.global_position.x - _drag_start_x
 			if dx < -55.0 and GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
+				ChiptuneAudioManager.play_carousel_swipe()
 				GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
 			elif dx > 55.0 and GameStateManager.active_asset_index > 0:
+				ChiptuneAudioManager.play_carousel_swipe()
 				GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
 			_snap_card_back()
 	elif event is InputEventMouseMotion and _drag_active and _card != null:
@@ -547,8 +573,10 @@ func _on_card_gui_input(event: InputEvent) -> void:
 			_drag_active = false
 			var dx: float = event.position.x - _drag_start_x
 			if dx < -55.0 and GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
+				ChiptuneAudioManager.play_carousel_swipe()
 				GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
 			elif dx > 55.0 and GameStateManager.active_asset_index > 0:
+				ChiptuneAudioManager.play_carousel_swipe()
 				GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
 			_snap_card_back()
 	elif event is InputEventScreenDrag and _drag_active and _card != null:
@@ -564,6 +592,7 @@ func _snap_card_back() -> void:
 
 
 func _refresh_ui() -> void:
+	ChiptuneAudioManager.set_duel_intensity(GameStateManager.current_turn >= GameStateManager.max_turns - 4)
 	var idx := GameStateManager.active_asset_index
 	var asset := GameStateManager.assets_state[idx]
 	var total := GameStateManager.assets_state.size()

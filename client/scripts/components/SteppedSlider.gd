@@ -26,12 +26,14 @@ func _gui_input(event: InputEvent) -> void:
 			var np := _pos_to_percent(event.position.x)
 			if np != percent:
 				percent = np
+				ChiptuneAudioManager.play_slider_tick()
 				queue_redraw()
 				value_changed.emit(percent)
 	elif event is InputEventMouseMotion and _dragging:
 		var np := _pos_to_percent(event.position.x)
 		if np != percent:
 			percent = np
+			ChiptuneAudioManager.play_slider_tick()
 			queue_redraw()
 			value_changed.emit(percent)
 
