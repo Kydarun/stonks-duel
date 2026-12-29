@@ -104,9 +104,10 @@ class MatchService
 
         MatchTurnReady::dispatch($match, $player->id);
 
-        // Auto-ready AI bot if playing against practice bot
+        // Auto-trade and ready AI bot if playing against practice bot
         $aiPlayer = $match->players()->where('is_ai', true)->first();
         if ($aiPlayer && !$aiPlayer->is_turn_ready) {
+            $this->executeAiTurn($match, $aiPlayer);
             $aiPlayer->is_turn_ready = true;
             $aiPlayer->save();
         }
@@ -117,6 +118,58 @@ class MatchService
         }
 
         return $match->fresh(['players']);
+    }
+
+    private function executeAiTurn(GameMatch $match, MatchPlayer $aiPlayer): void
+    {
+        $humanPlayer = $match->players()->where('id', '!=', $aiPlayer->id)->first();
+        $charts = $humanPlayer->drawn_charts ?? [];
+        if (empty($charts)) {
+            return;
+        }
+
+        $turnIndex = $match->warmup_steps + max(0, $match->current_turn - 1);
+        $prevIndex = max(0, $turnIndex - 1);
+        $cash = (float) $aiPlayer->current_cash;
+
+        foreach ($match->instrument_ids ?? [] as $instId) {
+            if (!isset($charts[$instId]) || !is_array($charts[$instId])) {
+                continue;
+            }
+            $series = $charts[$instId];
+            $price = (float) ($series[$turnIndex] ?? end($series));
+            $prevPrice = (float) ($series[$prevIndex] ?? $price);
+            if ($price <= 0.0) {
+                continue;
+            }
+
+            $position = Position::where('match_player_id', $aiPlayer->id)
+                ->where('instrument_id', $instId)
+                ->first();
+
+            if ($position && (float) $position->quantity > 0.00001) {
+                $avg = (float) $position->average_buy_price;
+                $change = $avg > 0.0 ? ($price - $avg) / $avg : 0.0;
+                if ($change >= 0.04 || $change <= -0.025 || $match->current_turn >= $match->max_turns - 1) {
+                    $cash += (float) $position->quantity * $price;
+                    $position->delete();
+                }
+            } elseif ($cash >= 500.0 && $price > $prevPrice * 1.002) {
+                $notional = round($cash * 0.25, 2);
+                $qty = round($notional / $price, 6);
+                if ($qty > 0.0) {
+                    $cash -= $notional;
+                    Position::create([
+                        'match_player_id' => $aiPlayer->id,
+                        'instrument_id' => $instId,
+                        'quantity' => $qty,
+                        'average_buy_price' => $price,
+                    ]);
+                }
+            }
+        }
+
+        $aiPlayer->current_cash = max(0.0, round($cash, 2));
     }
 
     /**
