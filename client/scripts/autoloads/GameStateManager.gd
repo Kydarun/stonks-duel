@@ -23,6 +23,7 @@ const DEFAULT_ASSETS: Array[Dictionary] = [
 		"change_pct": 4.1,
 		"pnl": 0.0,
 		"position_qty": 0.0,
+		"position_pct": 0,
 		"avg_entry": 0.0,
 		"status": "READY",
 		"cv": 0.082,
@@ -41,6 +42,7 @@ const DEFAULT_ASSETS: Array[Dictionary] = [
 		"change_pct": -1.8,
 		"pnl": 0.0,
 		"position_qty": 0.0,
+		"position_pct": 0,
 		"avg_entry": 0.0,
 		"status": "READY",
 		"cv": 0.068,
@@ -59,6 +61,7 @@ const DEFAULT_ASSETS: Array[Dictionary] = [
 		"change_pct": 0.0,
 		"pnl": 0.0,
 		"position_qty": 0.0,
+		"position_pct": 0,
 		"avg_entry": 0.0,
 		"status": "READY",
 		"cv": 0.056,
@@ -77,6 +80,7 @@ const DEFAULT_ASSETS: Array[Dictionary] = [
 		"change_pct": 1.2,
 		"pnl": 0.0,
 		"position_qty": 0.0,
+		"position_pct": 0,
 		"avg_entry": 0.0,
 		"status": "READY",
 		"cv": 0.064,
@@ -563,6 +567,7 @@ func execute_local_trade(side: String) -> Dictionary:
 		return {"ok": false, "reason": "Select allocation > 0%"}
 
 	var old_qty := float(asset["position_qty"])
+	var old_pct := int(asset.get("position_pct", 0))
 	var order_type := side
 	var qty := 0.0
 	var realized_pnl := 0.0
@@ -571,18 +576,21 @@ func execute_local_trade(side: String) -> Dictionary:
 	if side == "BUY":
 		if old_qty < -0.00001:
 			order_type = "COVER"
-			qty = absf(old_qty) * alloc
+			var close_ratio := 1.0 if (old_pct <= 0 or allocation_percent >= old_pct) else (float(allocation_percent) / float(old_pct))
+			qty = absf(old_qty) * close_ratio
 			var entry := float(asset["avg_entry"])
 			realized_pnl = qty * (entry - price)
 			has_realized = true
 			p1_cash += realized_pnl
-			var new_qty := old_qty + qty
-			if absf(new_qty) <= 0.00001:
+			if close_ratio >= 0.9999 or absf(old_qty + qty) <= 0.00001:
 				asset["position_qty"] = 0.0
+				asset["position_pct"] = 0
 				asset["avg_entry"] = 0.0
 				asset["pnl"] = 0.0
 			else:
+				var new_qty := old_qty + qty
 				asset["position_qty"] = new_qty
+				asset["position_pct"] = maxi(0, old_pct - allocation_percent)
 				asset["pnl"] = new_qty * (price - entry)
 		else:
 			var notional := maxf(p1_cash, 0.0) * alloc
@@ -592,23 +600,27 @@ func execute_local_trade(side: String) -> Dictionary:
 			p1_cash -= notional
 			var new_qty := old_qty + qty
 			asset["position_qty"] = new_qty
+			asset["position_pct"] = mini(100, old_pct + allocation_percent)
 			asset["avg_entry"] = price if absf(old_qty) < 0.00001 else (float(asset["avg_entry"]) * absf(old_qty) + price * qty) / maxf(absf(new_qty), 0.0001)
 			asset["pnl"] = new_qty * (price - float(asset["avg_entry"]))
 	elif side == "SHORT":
 		if old_qty > 0.00001:
 			order_type = "SELL"
-			qty = old_qty * alloc
+			var close_ratio := 1.0 if (old_pct <= 0 or allocation_percent >= old_pct) else (float(allocation_percent) / float(old_pct))
+			qty = old_qty * close_ratio
 			var entry := float(asset["avg_entry"])
 			realized_pnl = qty * (price - entry)
 			has_realized = true
 			p1_cash += qty * price
-			var new_qty := old_qty - qty
-			if absf(new_qty) <= 0.00001:
+			if close_ratio >= 0.9999 or absf(old_qty - qty) <= 0.00001:
 				asset["position_qty"] = 0.0
+				asset["position_pct"] = 0
 				asset["avg_entry"] = 0.0
 				asset["pnl"] = 0.0
 			else:
+				var new_qty := old_qty - qty
 				asset["position_qty"] = new_qty
+				asset["position_pct"] = maxi(0, old_pct - allocation_percent)
 				asset["pnl"] = new_qty * (price - entry)
 		else:
 			var notional := maxf(p1_cash, 0.0) * alloc
@@ -617,6 +629,7 @@ func execute_local_trade(side: String) -> Dictionary:
 			qty = notional / price
 			var new_qty := old_qty - qty
 			asset["position_qty"] = new_qty
+			asset["position_pct"] = mini(100, old_pct + allocation_percent)
 			asset["avg_entry"] = price if absf(old_qty) < 0.00001 else (float(asset["avg_entry"]) * absf(old_qty) + price * qty) / maxf(absf(new_qty), 0.0001)
 			asset["pnl"] = new_qty * (price - float(asset["avg_entry"]))
 
