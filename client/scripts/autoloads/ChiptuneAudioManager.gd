@@ -73,6 +73,8 @@ func _input(event: InputEvent) -> void:
 	)
 	if not is_gesture:
 		return
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__unlockAudio && window.__unlockAudio();")
 	_audio_unlocked = true
 	if _pending_bgm == "lobby":
 		_pending_bgm = ""

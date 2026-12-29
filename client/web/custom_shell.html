@@ -155,13 +155,24 @@
       }
       function unlockAudio() {
         for (const ctx of contexts) {
-          if (ctx && ctx.state === 'suspended') {
-            ctx.resume().catch(function () {});
+          if (!ctx || ctx.state === 'running') continue;
+          if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+            ctx.resume().catch(function (err) {
+              console.warn('AudioContext resume failed:', err);
+            });
           }
+          try {
+            const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+            const src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.start(0);
+          } catch (err) {}
         }
       }
-      ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click'].forEach(function (ev) {
-        window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+      window.__unlockAudio = unlockAudio;
+      ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'keydown', 'click'].forEach(function (ev) {
+        window.addEventListener(ev, unlockAudio, { capture: true });
       });
     })();
 
