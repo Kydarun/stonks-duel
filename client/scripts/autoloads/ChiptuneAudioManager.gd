@@ -63,6 +63,13 @@ func _ready() -> void:
 	_apply_bus_mute()
 
 
+func _process(_delta: float) -> void:
+	if _audio_unlocked or not OS.has_feature("web"):
+		return
+	if bool(JavaScriptBridge.eval("Boolean(window.__audioGestureUnlocked)")):
+		_unlock_audio()
+
+
 func _input(event: InputEvent) -> void:
 	if _audio_unlocked:
 		return
@@ -75,6 +82,12 @@ func _input(event: InputEvent) -> void:
 		return
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__unlockAudio && window.__unlockAudio();")
+	_unlock_audio()
+
+
+func _unlock_audio() -> void:
+	if _audio_unlocked:
+		return
 	_audio_unlocked = true
 	if _pending_bgm == "lobby":
 		_pending_bgm = ""

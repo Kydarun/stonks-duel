@@ -178,7 +178,9 @@
       if (window.webkitAudioContext) {
         window.webkitAudioContext = WrappedAC;
       }
+      window.__audioGestureUnlocked = false;
       function unlockAudio() {
+        window.__audioGestureUnlocked = true;
         for (const ctx of contexts) {
           if (!ctx || ctx.state === 'running') continue;
           if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
