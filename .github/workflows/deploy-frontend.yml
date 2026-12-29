@@ -72,4 +72,4 @@ jobs:
           curl -sf -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE_ID}/purge_cache" \
             -H "Authorization: Bearer ${CF_API_TOKEN}" \
             -H "Content-Type: application/json" \
-            --data '{"files":["https://stonks-duel.kydarun.com/index.wasm","https://stonks-duel.kydarun.com/index.pck","https://stonks-duel.kydarun.com/index.js","https://stonks-duel.kydarun.com/index.html","https://stonks-duel.kydarun.com/loading_splash.webp","https://stonks-duel.kydarun.com/config.json"]}'
+            --data '{"files":["https://stonks-duel.kydarun.com/","https://stonks-duel.kydarun.com/index.wasm","https://stonks-duel.kydarun.com/index.pck","https://stonks-duel.kydarun.com/index.js","https://stonks-duel.kydarun.com/index.html","https://stonks-duel.kydarun.com/loading_splash.webp","https://stonks-duel.kydarun.com/config.json"]}'
