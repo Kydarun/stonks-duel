@@ -45,6 +45,9 @@ var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_cursor: int = 0
 var _sfx_streams: Dictionary = {}
 var _active_bgm: String = ""
+var _pending_bgm: String = ""
+var _pending_intense: bool = false
+var _audio_unlocked: bool = true
 var _duel_intense_active: bool = false
 var _duck_tween: Tween
 var _intense_tween: Tween
@@ -53,10 +56,31 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.randomize()
+	_audio_unlocked = not OS.has_feature("web")
 	_ensure_buses()
 	_init_bgm_players()
 	_init_sfx_pool()
 	_apply_bus_mute()
+
+
+func _input(event: InputEvent) -> void:
+	if _audio_unlocked:
+		return
+	var is_gesture: bool = (
+		(event is InputEventMouseButton and event.pressed)
+		or (event is InputEventScreenTouch and event.pressed)
+		or (event is InputEventKey and event.pressed)
+	)
+	if not is_gesture:
+		return
+	_audio_unlocked = true
+	if _pending_bgm == "lobby":
+		_pending_bgm = ""
+		play_lobby_bgm()
+	elif _pending_bgm == "duel":
+		var intense := _pending_intense
+		_pending_bgm = ""
+		play_duel_bgm(intense)
 
 
 func _ensure_buses() -> void:
@@ -128,6 +152,9 @@ func _apply_bus_mute() -> void:
 
 
 func play_lobby_bgm() -> void:
+	if not _audio_unlocked:
+		_pending_bgm = "lobby"
+		return
 	if _active_bgm == "lobby" and _lobby_player != null and _lobby_player.playing:
 		return
 	if _duel_base_player != null:
@@ -142,6 +169,10 @@ func play_lobby_bgm() -> void:
 
 
 func play_duel_bgm(intense: bool = false) -> void:
+	if not _audio_unlocked:
+		_pending_bgm = "duel"
+		_pending_intense = intense
+		return
 	if _active_bgm == "duel" and _duel_base_player != null and _duel_base_player.playing:
 		set_duel_intensity(intense)
 		return
@@ -170,6 +201,7 @@ func set_duel_intensity(intense: bool) -> void:
 
 func stop_bgm() -> void:
 	_active_bgm = ""
+	_pending_bgm = ""
 	_duel_intense_active = false
 	if _lobby_player != null:
 		_lobby_player.stop()
@@ -195,7 +227,7 @@ func _duck_bgm() -> void:
 
 
 func _play_sfx(key: String, volume_db: float = 0.0, pitch_min: float = 1.0, pitch_max: float = 1.0, duck: bool = false) -> void:
-	if not sfx_enabled or _sfx_pool.is_empty():
+	if not sfx_enabled or _sfx_pool.is_empty() or not _audio_unlocked:
 		return
 	var stream: AudioStream = _sfx_streams.get(key, null)
 	if stream == null:
