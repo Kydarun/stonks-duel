@@ -5,6 +5,8 @@ COPY . .
 
 RUN mkdir -p /build/web \
     && godot --headless --verbose --export-release "Web" /build/web/index.html \
+    && APP_VER=$(grep -m1 '^config/version=' /src/project.godot | cut -d'"' -f2) \
+    && sed -i "s/__APP_VERSION__/v${APP_VER:-0.0.1}/g" /build/web/index.html \
     && cp /src/web/loading_splash.webp /build/web/loading_splash.webp \
     && find /build/web -type f \( -name "*.wasm" -o -name "*.pck" -o -name "*.js" -o -name "*.html" \) -exec gzip -k -9 {} +
 

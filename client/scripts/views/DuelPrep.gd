@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 		_top_bar.update_telemetry(
 			GameStateManager.p1_cash,
 			GameStateManager.p2_cash,
-			"PREPARATION",
+			LocalizationManager.t("phase_preparation"),
 			"00:%02d" % secs
 		)
 	if _prep_timer <= 0.0:
@@ -68,7 +68,7 @@ func _on_lock_charts() -> void:
 	if not GameStateManager.all_charts_valid():
 		ChiptuneAudioManager.play_elastic_warp()
 		if _status_banner != null:
-			_status_banner.text = "All 4 charts need CV >= %.2f!" % GameStateManager.min_volatility_cv
+			_status_banner.text = LocalizationManager.tf("cv_err_all_fmt", [GameStateManager.min_volatility_cv])
 			_status_banner.visible = true
 		return
 	_submitting = true
@@ -83,7 +83,7 @@ func _on_lock_charts() -> void:
 					GameStateManager.go_to_screen(4)
 				else:
 					if _status_banner != null:
-						_status_banner.text = "WAITING FOR RIVAL CHARTS..."
+						_status_banner.text = LocalizationManager.t("waiting_rival_charts")
 						_status_banner.add_theme_color_override("font_color", Color("#56F8FF"))
 						_status_banner.visible = true
 					_waiting_poll_timer.start()
@@ -91,7 +91,7 @@ func _on_lock_charts() -> void:
 				_submitting = false
 				ChiptuneAudioManager.play_elastic_warp()
 				if _status_banner != null:
-					_status_banner.text = str(payload.get("message", "Chart too flat!"))
+					_status_banner.text = str(payload.get("message", LocalizationManager.t("chart_too_flat")))
 					_status_banner.add_theme_color_override("font_color", Color("#FF6B8A"))
 					_status_banner.visible = true
 			else:
@@ -122,7 +122,7 @@ func _build_ui() -> void:
 	add_child(bg)
 
 	_top_bar = DuelTopBar.new()
-	_top_bar.phase_text = "PREPARATION"
+	_top_bar.phase_text = LocalizationManager.t("phase_preparation")
 	_top_bar.timer_text = "00:30"
 	_top_bar.size = Vector2(768, 200)
 	add_child(_top_bar)
@@ -137,7 +137,7 @@ func _build_ui() -> void:
 	_peeking_title.position = Vector2(22, 26)
 	_peeking_title.size = Vector2(120, 32)
 	peek_card.add_child(_peeking_title)
-	var peek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false)
+	var peek_sub := UIStyleFactory.make_label(LocalizationManager.t("asset_label"), 16, Color("#8899B0"), false)
 	peek_sub.position = Vector2(24, 62)
 	peek_sub.size = Vector2(100, 24)
 	peek_card.add_child(peek_sub)
@@ -254,11 +254,12 @@ func _build_ui() -> void:
 		btn.add_child(st_lbl)
 		_chip_status_labels.append(st_lbl)
 
-	var val_caption := UIStyleFactory.make_label("VALIDATION CHIPS DOCK", 19, Color("#F0F4FA"), true)
+	var val_caption := UIStyleFactory.make_label(LocalizationManager.t("validation_chips_dock"), 19, Color("#F0F4FA"), true)
 	val_caption.position = Vector2(48, 998)
 	val_caption.size = Vector2(520, 34)
 	add_child(val_caption)
 
+	var preset_keys: Array[String] = ["preset_bull_run", "preset_crash", "preset_sawtooth", "preset_reversal"]
 	var presets: Array[String] = ["BULL RUN", "CRASH", "SAWTOOTH", "REVERSAL"]
 	_preset_buttons.clear()
 	for i in range(presets.size()):
@@ -266,7 +267,7 @@ func _build_ui() -> void:
 		var btn := Button.new()
 		btn.position = Vector2(42.0 + float(i) * 172.0, 1072)
 		btn.size = Vector2(162, 58)
-		btn.text = "[" + pname + "]"
+		btn.text = "[" + LocalizationManager.t(preset_keys[i]) + "]"
 		btn.pressed.connect(func() -> void:
 			ChiptuneAudioManager.play_click()
 			GameStateManager.apply_preset_template(pname)
@@ -274,7 +275,7 @@ func _build_ui() -> void:
 		add_child(btn)
 		_preset_buttons.append(btn)
 
-	var preset_caption := UIStyleFactory.make_label("PRESET TEMPLATES RAIL", 19, Color("#F0F4FA"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	var preset_caption := UIStyleFactory.make_label(LocalizationManager.t("preset_templates_rail"), 19, Color("#F0F4FA"), true, HORIZONTAL_ALIGNMENT_CENTER)
 	preset_caption.position = Vector2(48, 1146)
 	preset_caption.size = Vector2(672, 34)
 	add_child(preset_caption)
@@ -282,7 +283,7 @@ func _build_ui() -> void:
 	var reset_btn := Button.new()
 	reset_btn.position = Vector2(42, 1212)
 	reset_btn.size = Vector2(236, 98)
-	reset_btn.text = "RESET"
+	reset_btn.text = LocalizationManager.t("reset")
 	UIStyleFactory.apply_arcade_button(
 		reset_btn,
 		UIStyleFactory.neon_outline_button(Color("#1A2232"), Color("#8090A6"), 14, 9, 0.35),
@@ -300,7 +301,7 @@ func _build_ui() -> void:
 	var lock_btn := Button.new()
 	lock_btn.position = Vector2(298, 1212)
 	lock_btn.size = Vector2(428, 98)
-	lock_btn.text = "LOCK CHARTS"
+	lock_btn.text = LocalizationManager.t("lock_charts")
 	UIStyleFactory.apply_arcade_button(
 		lock_btn,
 		UIStyleFactory.neon_outline_button(Color("#281D0B"), Color("#F5B841"), 14, 9, 0.60),
@@ -321,12 +322,12 @@ func _build_ui() -> void:
 func _refresh_ui() -> void:
 	var idx := GameStateManager.active_asset_index
 	var asset := GameStateManager.assets_state[idx]
-	_title_lbl.text = "%s - ASSET %d/4" % [asset["pair"], idx + 1]
+	_title_lbl.text = LocalizationManager.tf("asset_title_fmt", [asset["pair"], idx + 1, 4])
 	_peeking_title.text = str(asset["peeking_name"]).left(3)
 
 	var cv := float(asset["cv"])
 	var valid := cv >= GameStateManager.min_volatility_cv
-	_cv_lbl.text = "CV: %.3f (%s)" % [cv, "VALID" if valid else "TOO FLAT"]
+	_cv_lbl.text = LocalizationManager.tf("cv_fmt", [cv, LocalizationManager.t("cv_valid") if valid else LocalizationManager.t("cv_too_flat")])
 	_cv_lbl.add_theme_color_override("font_color", Color("#77F7B5") if valid else Color("#FF5B7A"))
 
 	_canvas.set_anchors(asset["anchors"], Color("#4AF5FF"))
@@ -354,7 +355,7 @@ func _refresh_ui() -> void:
 			14,
 			false
 		)
-		_chip_status_labels[i].text = st
+		_chip_status_labels[i].text = LocalizationManager.t("status_ready") if st == "READY" else LocalizationManager.t("status_flat")
 		_chip_status_labels[i].add_theme_color_override("font_color", txt)
 
 	var presets: Array[String] = ["BULL RUN", "CRASH", "SAWTOOTH", "REVERSAL"]

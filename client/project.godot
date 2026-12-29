@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Stonks Duel"
+config/version="0.0.1"
 config/description="1v1 Real-Time Competitive Financial Arcade Duel"
 run/main_scene="res://scenes/views/MainLobby.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
@@ -23,6 +24,7 @@ NetworkManager="*res://scripts/autoloads/NetworkManager.gd"
 ReverbClient="*res://scripts/autoloads/ReverbClient.gd"
 MatchmakingManager="*res://scripts/autoloads/MatchmakingManager.gd"
 ChiptuneAudioManager="*res://scripts/autoloads/ChiptuneAudioManager.gd"
+LocalizationManager="*res://scripts/autoloads/LocalizationManager.gd"
 
 [display]
 

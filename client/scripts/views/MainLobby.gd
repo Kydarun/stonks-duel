@@ -21,8 +21,12 @@ var _gem_lbl: Label
 var _trophy_lbl: Label
 var _tier_lbl: Label
 var _tier_bar: GradientProgressBar
+const QUEUE_BOT_FALLBACK_SEC: float = 15.0
+
 var _overlay: Control
 var _queue_poll_timer: Timer
+var _queue_timer_lbl: Label
+var _queue_elapsed: float = 0.0
 var _is_searching: bool = false
 var _selected_avatar: String = "avatar_bull_runner"
 
@@ -178,7 +182,7 @@ func _refresh_profile() -> void:
 	if _name_lbl != null:
 		_name_lbl.text = GameStateManager.player_name
 	if _lvl_lbl != null:
-		_lvl_lbl.text = "LVL %d" % GameStateManager.player_level
+		_lvl_lbl.text = LocalizationManager.tf("lvl_fmt", [GameStateManager.player_level])
 	if _avatar_rect != null:
 		_avatar_rect.texture = _avatar_texture(GameStateManager.player_avatar)
 	if _coin_lbl != null:
@@ -188,7 +192,7 @@ func _refresh_profile() -> void:
 	if _trophy_lbl != null:
 		_trophy_lbl.text = UIStyleFactory.format_int_commas(GameStateManager.trophies)
 	if _tier_lbl != null:
-		_tier_lbl.text = GameStateManager.rank_tier.replace(" ", "\n")
+		_tier_lbl.text = LocalizationManager.localize_tier(GameStateManager.rank_tier, true)
 	if _tier_bar != null:
 		_tier_bar.progress = GameStateManager.get_tier_progress()
 		_tier_bar.queue_redraw()
@@ -229,11 +233,29 @@ func _start_ranked_duel() -> void:
 				GameStateManager.go_to_screen(2)
 		elif st == "QUEUED":
 			_is_searching = true
+			_queue_elapsed = 0.0
 			_queue_poll_timer.start()
 			_show_queue_modal()
 		else:
 			GameStateManager.go_to_screen(2)
 	)
+
+
+func _process(delta: float) -> void:
+	if not _is_searching:
+		return
+	_queue_elapsed += delta
+	var elapsed_sec := int(floor(_queue_elapsed))
+	var remain_sec := maxi(0, int(ceil(QUEUE_BOT_FALLBACK_SEC - _queue_elapsed)))
+	if _queue_timer_lbl != null:
+		_queue_timer_lbl.text = LocalizationManager.tf("search_timer_fmt", [elapsed_sec, remain_sec])
+	if _queue_elapsed >= QUEUE_BOT_FALLBACK_SEC:
+		_is_searching = false
+		_queue_poll_timer.stop()
+		_queue_timer_lbl = null
+		_close_overlay()
+		NetworkManager.cancel_matchmaking()
+		_start_vs_ai()
 
 
 func _poll_matchmaking() -> void:
@@ -263,6 +285,7 @@ func _poll_matchmaking() -> void:
 
 
 func _close_overlay() -> void:
+	_queue_timer_lbl = null
 	if _overlay != null:
 		_overlay.queue_free()
 		_overlay = null
@@ -300,11 +323,11 @@ func _make_modal(title: String, height: float = 540.0) -> Panel:
 	return panel
 
 
-func _add_close_button(panel: Panel, text: String = "CLOSE", on_close: Callable = Callable()) -> void:
+func _add_close_button(panel: Panel, text: String = "", on_close: Callable = Callable()) -> void:
 	var btn := Button.new()
 	btn.position = Vector2(180, panel.size.y - 86)
 	btn.size = Vector2(280, 60)
-	btn.text = text
+	btn.text = LocalizationManager.t("close") if text.is_empty() else text
 	UIStyleFactory.apply_arcade_button(
 		btn,
 		UIStyleFactory.neon_outline_button(Color("#1A2436"), Color("#567090"), 12, 6, 0.35),
@@ -322,13 +345,25 @@ func _add_close_button(panel: Panel, text: String = "CLOSE", on_close: Callable 
 
 
 func _show_queue_modal() -> void:
-	var panel := _make_modal("FINDING RIVAL...", 340.0)
-	var sub := UIStyleFactory.make_label("Searching ranked queue for a\nmatching opponent...", 18, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_CENTER)
-	sub.position = Vector2(30, 110)
-	sub.size = Vector2(580, 84)
+	var panel := _make_modal(LocalizationManager.t("search_title"), 380.0)
+	var sub := UIStyleFactory.make_label(LocalizationManager.t("search_sub"), 18, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	sub.position = Vector2(30, 106)
+	sub.size = Vector2(580, 74)
 	panel.add_child(sub)
-	_add_close_button(panel, "CANCEL", func() -> void:
+	_queue_timer_lbl = UIStyleFactory.make_label(
+		LocalizationManager.tf("search_timer_fmt", [0, int(QUEUE_BOT_FALLBACK_SEC)]),
+		16,
+		Color("#56F8FF"),
+		false,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	_queue_timer_lbl.position = Vector2(30, 194)
+	_queue_timer_lbl.size = Vector2(580, 36)
+	panel.add_child(_queue_timer_lbl)
+	_add_close_button(panel, LocalizationManager.t("cancel"), func() -> void:
 		_is_searching = false
+		_queue_elapsed = 0.0
+		_queue_timer_lbl = null
 		_queue_poll_timer.stop()
 		NetworkManager.cancel_matchmaking()
 	)
@@ -336,7 +371,7 @@ func _show_queue_modal() -> void:
 
 func _show_coming_soon(feature: String) -> void:
 	var panel := _make_modal(feature, 320.0)
-	var msg := UIStyleFactory.make_label("Coming soon in the next update.", 19, Color("#FFD54F"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var msg := UIStyleFactory.make_label(LocalizationManager.t("coming_soon"), 19, Color("#FFD54F"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	msg.position = Vector2(30, 118)
 	msg.size = Vector2(580, 60)
 	panel.add_child(msg)
@@ -344,8 +379,8 @@ func _show_coming_soon(feature: String) -> void:
 
 
 func _show_stats_modal() -> void:
-	var panel := _make_modal("MATCH HISTORY", 620.0)
-	var loading := UIStyleFactory.make_label("Loading recent duels...", 17, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var panel := _make_modal(LocalizationManager.t("stats_title"), 620.0)
+	var loading := UIStyleFactory.make_label(LocalizationManager.t("stats_loading"), 17, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	loading.position = Vector2(30, 110)
 	loading.size = Vector2(580, 40)
 	panel.add_child(loading)
@@ -389,8 +424,8 @@ func _show_stats_modal() -> void:
 
 
 func _show_ranks_modal() -> void:
-	var panel := _make_modal("LEADERBOARD", 620.0)
-	var loading := UIStyleFactory.make_label("Loading top traders...", 17, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var panel := _make_modal(LocalizationManager.t("ranks_title"), 620.0)
+	var loading := UIStyleFactory.make_label(LocalizationManager.t("ranks_loading"), 17, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	loading.position = Vector2(30, 110)
 	loading.size = Vector2(580, 40)
 	panel.add_child(loading)
@@ -434,10 +469,10 @@ func _show_ranks_modal() -> void:
 
 
 func _show_profile_modal() -> void:
-	var panel := _make_modal("EDIT PROFILE", 560.0)
+	var panel := _make_modal(LocalizationManager.t("profile_title"), 560.0)
 	_selected_avatar = GameStateManager.player_avatar
 
-	var nl := UIStyleFactory.make_label("DISPLAY NAME", 16, Color("#9BB0C6"), true)
+	var nl := UIStyleFactory.make_label(LocalizationManager.t("display_name"), 16, Color("#9BB0C6"), true)
 	nl.position = Vector2(40, 98)
 	nl.size = Vector2(360, 26)
 	panel.add_child(nl)
@@ -451,7 +486,7 @@ func _show_profile_modal() -> void:
 	name_edit.add_theme_font_size_override("font_size", 20)
 	panel.add_child(name_edit)
 
-	var al := UIStyleFactory.make_label("PROFILE IMAGE", 16, Color("#9BB0C6"), true)
+	var al := UIStyleFactory.make_label(LocalizationManager.t("profile_image"), 16, Color("#9BB0C6"), true)
 	al.position = Vector2(40, 204)
 	al.size = Vector2(360, 26)
 	panel.add_child(al)
@@ -472,7 +507,7 @@ func _show_profile_modal() -> void:
 	bull_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bull_btn.add_child(bull_img)
 
-	var bull_lbl := UIStyleFactory.make_label("BULL", 15, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var bull_lbl := UIStyleFactory.make_label(LocalizationManager.t("avatar_bull"), 15, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
 	bull_lbl.position = Vector2(8, 108)
 	bull_lbl.size = Vector2(154, 24)
 	bull_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -494,7 +529,7 @@ func _show_profile_modal() -> void:
 	bear_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bear_btn.add_child(bear_img)
 
-	var bear_lbl := UIStyleFactory.make_label("BEAR", 15, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var bear_lbl := UIStyleFactory.make_label(LocalizationManager.t("avatar_bear"), 15, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
 	bear_lbl.position = Vector2(8, 108)
 	bear_lbl.size = Vector2(154, 24)
 	bear_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -537,7 +572,7 @@ func _show_profile_modal() -> void:
 	var save_btn := Button.new()
 	save_btn.position = Vector2(40, 424)
 	save_btn.size = Vector2(270, 60)
-	save_btn.text = "SAVE"
+	save_btn.text = LocalizationManager.t("save")
 	UIStyleFactory.apply_arcade_button(
 		save_btn,
 		UIStyleFactory.solid_arcade_button(Color("#00C86B"), Color("#00743D"), Color("#005C30"), 12, 7, 0.5),
@@ -549,7 +584,7 @@ func _show_profile_modal() -> void:
 	save_btn.pressed.connect(func() -> void:
 		var new_name := name_edit.text.strip_edges()
 		if new_name.length() < 2:
-			err_lbl.text = "Name must be at least 2 characters."
+			err_lbl.text = LocalizationManager.t("err_name_short")
 			return
 		save_btn.disabled = true
 		var fields := {"name": new_name, "avatar": _selected_avatar}
@@ -565,7 +600,7 @@ func _show_profile_modal() -> void:
 				GameStateManager.apply_profile_payload(payload)
 				_close_overlay()
 			else:
-				err_lbl.text = str(payload.get("message", "Could not update profile."))
+				err_lbl.text = str(payload.get("message", LocalizationManager.t("err_profile_update")))
 		)
 	)
 	panel.add_child(save_btn)
@@ -573,7 +608,7 @@ func _show_profile_modal() -> void:
 	var cancel_btn := Button.new()
 	cancel_btn.position = Vector2(330, 424)
 	cancel_btn.size = Vector2(270, 60)
-	cancel_btn.text = "CANCEL"
+	cancel_btn.text = LocalizationManager.t("cancel")
 	UIStyleFactory.apply_arcade_button(
 		cancel_btn,
 		UIStyleFactory.neon_outline_button(Color("#1A2436"), Color("#567090"), 12, 6, 0.35),
@@ -587,10 +622,10 @@ func _show_profile_modal() -> void:
 
 
 func _show_settings_modal() -> void:
-	var panel := _make_modal("SETTINGS", 590.0)
-	var status_txt := "ONLINE" if GameStateManager.backend_online else "OFFLINE (LOCAL SIM)"
+	var panel := _make_modal(LocalizationManager.t("settings_title"), 610.0)
+	var status_txt := LocalizationManager.t("online") if GameStateManager.backend_online else LocalizationManager.t("offline")
 	var status_col := Color("#6BF7A8") if GameStateManager.backend_online else Color("#FFD54F")
-	var st_lbl := UIStyleFactory.make_label("BACKEND: " + status_txt, 17, status_col, false, HORIZONTAL_ALIGNMENT_CENTER)
+	var st_lbl := UIStyleFactory.make_label(LocalizationManager.tf("backend_fmt", [status_txt]), 17, status_col, false, HORIZONTAL_ALIGNMENT_CENTER)
 	st_lbl.position = Vector2(28, 92)
 	st_lbl.size = Vector2(584, 30)
 	panel.add_child(st_lbl)
@@ -604,7 +639,7 @@ func _show_settings_modal() -> void:
 	var auth_btn := Button.new()
 	auth_btn.position = Vector2(40, 168)
 	auth_btn.size = Vector2(560, 58)
-	auth_btn.text = "LOGIN / REGISTER" if GameStateManager.is_guest else "LOG OUT"
+	auth_btn.text = LocalizationManager.t("login_register") if GameStateManager.is_guest else LocalizationManager.t("log_out")
 	var auth_border := Color("#00E676") if GameStateManager.is_guest else Color("#FF2A5E")
 	var auth_bg := Color("#0A2C1E") if GameStateManager.is_guest else Color("#32101B")
 	UIStyleFactory.apply_arcade_button(
@@ -627,23 +662,10 @@ func _show_settings_modal() -> void:
 	)
 	panel.add_child(auth_btn)
 
-	var url_lbl := UIStyleFactory.make_label("API URL", 16, Color("#9BB0C6"), true)
-	url_lbl.position = Vector2(40, 250)
-	url_lbl.size = Vector2(200, 26)
-	panel.add_child(url_lbl)
-
-	var url_edit := LineEdit.new()
-	url_edit.text = NetworkManager.base_url
-	url_edit.position = Vector2(40, 282)
-	url_edit.size = Vector2(560, 48)
-	url_edit.add_theme_font_override("font", UIStyleFactory.mono_font())
-	url_edit.add_theme_font_size_override("font_size", 17)
-	panel.add_child(url_edit)
-
 	var sfx_btn := Button.new()
-	sfx_btn.position = Vector2(40, 358)
+	sfx_btn.position = Vector2(40, 256)
 	sfx_btn.size = Vector2(266, 56)
-	sfx_btn.text = "SFX: " + ("ON" if ChiptuneAudioManager.sfx_enabled else "OFF")
+	sfx_btn.text = LocalizationManager.tf("sfx_fmt", [LocalizationManager.t("on") if ChiptuneAudioManager.sfx_enabled else LocalizationManager.t("off")])
 	UIStyleFactory.apply_arcade_button(
 		sfx_btn,
 		UIStyleFactory.neon_outline_button(Color("#122634"), Color("#3BF5FF"), 10, 5, 0.35),
@@ -656,14 +678,14 @@ func _show_settings_modal() -> void:
 		ChiptuneAudioManager.sfx_enabled = not ChiptuneAudioManager.sfx_enabled
 		if ChiptuneAudioManager.sfx_enabled:
 			ChiptuneAudioManager.play_click()
-		sfx_btn.text = "SFX: " + ("ON" if ChiptuneAudioManager.sfx_enabled else "OFF")
+		sfx_btn.text = LocalizationManager.tf("sfx_fmt", [LocalizationManager.t("on") if ChiptuneAudioManager.sfx_enabled else LocalizationManager.t("off")])
 	)
 	panel.add_child(sfx_btn)
 
 	var mus_btn := Button.new()
-	mus_btn.position = Vector2(334, 358)
+	mus_btn.position = Vector2(334, 256)
 	mus_btn.size = Vector2(266, 56)
-	mus_btn.text = "MUSIC: " + ("ON" if ChiptuneAudioManager.music_enabled else "OFF")
+	mus_btn.text = LocalizationManager.tf("music_fmt", [LocalizationManager.t("on") if ChiptuneAudioManager.music_enabled else LocalizationManager.t("off")])
 	UIStyleFactory.apply_arcade_button(
 		mus_btn,
 		UIStyleFactory.neon_outline_button(Color("#122634"), Color("#3BF5FF"), 10, 5, 0.35),
@@ -675,13 +697,51 @@ func _show_settings_modal() -> void:
 	mus_btn.pressed.connect(func() -> void:
 		ChiptuneAudioManager.music_enabled = not ChiptuneAudioManager.music_enabled
 		ChiptuneAudioManager.play_click()
-		mus_btn.text = "MUSIC: " + ("ON" if ChiptuneAudioManager.music_enabled else "OFF")
+		mus_btn.text = LocalizationManager.tf("music_fmt", [LocalizationManager.t("on") if ChiptuneAudioManager.music_enabled else LocalizationManager.t("off")])
 	)
 	panel.add_child(mus_btn)
 
-	_add_close_button(panel, "SAVE & CLOSE", func() -> void:
-		NetworkManager.base_url = url_edit.text.strip_edges()
-	)
+	var lang_lbl := UIStyleFactory.make_label(LocalizationManager.t("language"), 16, Color("#9BB0C6"), true)
+	lang_lbl.position = Vector2(40, 338)
+	lang_lbl.size = Vector2(240, 26)
+	panel.add_child(lang_lbl)
+
+	var lang_w := 178.0
+	var lang_gap := 13.0
+	for i in range(LocalizationManager.SUPPORTED_LOCALES.size()):
+		var code: String = LocalizationManager.SUPPORTED_LOCALES[i]
+		var active: bool = (LocalizationManager.current_locale == code)
+		var lbtn := Button.new()
+		lbtn.position = Vector2(40.0 + float(i) * (lang_w + lang_gap), 372)
+		lbtn.size = Vector2(lang_w, 56)
+		lbtn.text = LocalizationManager.locale_display_name(code)
+		var border := Color("#00F0FF") if active else Color("#3E5066")
+		var bg := Color("#0E303B") if active else Color("#121A26")
+		var fg := Color("#5EF8FF") if active else Color("#9BB0C6")
+		UIStyleFactory.apply_arcade_button(
+			lbtn,
+			UIStyleFactory.neon_outline_button(bg, border, 10, 5, 0.55 if active else 0.2),
+			UIStyleFactory.neon_outline_button(bg.darkened(0.15), border, 10, 2, 0.2),
+			UIStyleFactory.neon_outline_button(bg.lightened(0.08), border, 10, 5, 0.65),
+			fg,
+			14,
+			code == "en"
+		)
+		lbtn.pressed.connect(func() -> void:
+			ChiptuneAudioManager.play_click()
+			if LocalizationManager.current_locale != code:
+				LocalizationManager.set_locale(code)
+				get_tree().reload_current_scene()
+		)
+		panel.add_child(lbtn)
+
+	var app_version := str(ProjectSettings.get_setting("application/config/version", "0.0.1"))
+	var ver_lbl := UIStyleFactory.make_label(LocalizationManager.tf("version_fmt", [app_version]), 15, Color("#8B9BB0"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	ver_lbl.position = Vector2(40, 464)
+	ver_lbl.size = Vector2(560, 28)
+	panel.add_child(ver_lbl)
+
+	_add_close_button(panel)
 
 
 func _show_auth_modal(mode: String = "login") -> void:
@@ -693,7 +753,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 	var login_tab := Button.new()
 	login_tab.position = Vector2(40, 96)
 	login_tab.size = Vector2(272, 48)
-	login_tab.text = "LOGIN"
+	login_tab.text = LocalizationManager.t("login")
 	UIStyleFactory.apply_arcade_button(
 		login_tab,
 		UIStyleFactory.neon_outline_button(Color("#0E2A33") if not is_reg else Color("#121A28"), Color("#3BF5FF") if not is_reg else Color("#3E5066"), 10, 4, 0.45 if not is_reg else 0.15),
@@ -708,7 +768,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 	var reg_tab := Button.new()
 	reg_tab.position = Vector2(328, 96)
 	reg_tab.size = Vector2(272, 48)
-	reg_tab.text = "REGISTER"
+	reg_tab.text = LocalizationManager.t("register")
 	UIStyleFactory.apply_arcade_button(
 		reg_tab,
 		UIStyleFactory.neon_outline_button(Color("#0E2A33") if is_reg else Color("#121A28"), Color("#3BF5FF") if is_reg else Color("#3E5066"), 10, 4, 0.45 if is_reg else 0.15),
@@ -723,12 +783,12 @@ func _show_auth_modal(mode: String = "login") -> void:
 	var y := 166.0
 	var name_edit: LineEdit = null
 	if is_reg:
-		var nl := UIStyleFactory.make_label("USERNAME", 16, Color("#9BB0C6"), true)
+		var nl := UIStyleFactory.make_label(LocalizationManager.t("username"), 16, Color("#9BB0C6"), true)
 		nl.position = Vector2(40, y)
 		nl.size = Vector2(300, 24)
 		panel.add_child(nl)
 		name_edit = LineEdit.new()
-		name_edit.placeholder_text = "e.g. BullTrader"
+		name_edit.placeholder_text = LocalizationManager.t("username_placeholder")
 		name_edit.position = Vector2(40, y + 28)
 		name_edit.size = Vector2(560, 46)
 		name_edit.add_theme_font_override("font", UIStyleFactory.mono_font())
@@ -736,7 +796,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 		panel.add_child(name_edit)
 		y += 86.0
 
-	var el := UIStyleFactory.make_label("EMAIL", 16, Color("#9BB0C6"), true)
+	var el := UIStyleFactory.make_label(LocalizationManager.t("email"), 16, Color("#9BB0C6"), true)
 	el.position = Vector2(40, y)
 	el.size = Vector2(300, 24)
 	panel.add_child(el)
@@ -749,13 +809,13 @@ func _show_auth_modal(mode: String = "login") -> void:
 	panel.add_child(email_edit)
 	y += 86.0
 
-	var pl := UIStyleFactory.make_label("PASSWORD", 16, Color("#9BB0C6"), true)
+	var pl := UIStyleFactory.make_label(LocalizationManager.t("password"), 16, Color("#9BB0C6"), true)
 	pl.position = Vector2(40, y)
 	pl.size = Vector2(300, 24)
 	panel.add_child(pl)
 	var pass_edit := LineEdit.new()
 	pass_edit.secret = true
-	pass_edit.placeholder_text = "Min. 8 characters"
+	pass_edit.placeholder_text = LocalizationManager.t("password_placeholder")
 	pass_edit.position = Vector2(40, y + 28)
 	pass_edit.size = Vector2(560, 46)
 	pass_edit.add_theme_font_override("font", UIStyleFactory.mono_font())
@@ -772,7 +832,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 	var submit_btn := Button.new()
 	submit_btn.position = Vector2(40, y)
 	submit_btn.size = Vector2(560, 60)
-	submit_btn.text = "CREATE ACCOUNT" if is_reg else "SIGN IN"
+	submit_btn.text = LocalizationManager.t("create_account") if is_reg else LocalizationManager.t("sign_in")
 	UIStyleFactory.apply_arcade_button(
 		submit_btn,
 		UIStyleFactory.solid_arcade_button(Color("#00C86B"), Color("#00743D"), Color("#005C30"), 12, 7, 0.5),
@@ -785,7 +845,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 		var email := email_edit.text.strip_edges()
 		var pwd := pass_edit.text
 		if email.is_empty() or pwd.is_empty():
-			err_lbl.text = "Please enter email and password."
+			err_lbl.text = LocalizationManager.t("err_email_pass")
 			return
 		submit_btn.disabled = true
 		var on_auth := func(ok: bool, _code: int, payload: Dictionary) -> void:
@@ -794,12 +854,12 @@ func _show_auth_modal(mode: String = "login") -> void:
 				GameStateManager.apply_auth_payload(payload)
 				_close_overlay()
 			else:
-				err_lbl.text = str(payload.get("message", "Authentication failed."))
+				err_lbl.text = str(payload.get("message", LocalizationManager.t("err_auth_failed")))
 		if is_reg:
 			var uname := name_edit.text.strip_edges() if name_edit != null else ""
 			if uname.is_empty():
 				submit_btn.disabled = false
-				err_lbl.text = "Please enter a username."
+				err_lbl.text = LocalizationManager.t("err_enter_username")
 				return
 			NetworkManager.auth_register(uname, email, pwd, on_auth)
 		else:
@@ -812,7 +872,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 		var google_btn := Button.new()
 		google_btn.position = Vector2(40, y)
 		google_btn.size = Vector2(560, 56)
-		google_btn.text = "CONTINUE WITH GOOGLE"
+		google_btn.text = LocalizationManager.t("continue_google")
 		UIStyleFactory.apply_arcade_button(
 			google_btn,
 			UIStyleFactory.neon_outline_button(Color("#1A2438"), Color("#5EA3FF"), 12, 6, 0.4),
@@ -822,7 +882,7 @@ func _show_auth_modal(mode: String = "login") -> void:
 			15
 		)
 		google_btn.pressed.connect(func() -> void:
-			err_lbl.text = "Google Sign In ready (client ID configured)."
+			err_lbl.text = LocalizationManager.t("google_ready")
 		)
 		panel.add_child(google_btn)
 
@@ -880,7 +940,7 @@ func _build_ui() -> void:
 	_name_lbl.size = Vector2(340, 32)
 	top_bar.add_child(_name_lbl)
 
-	_lvl_lbl = UIStyleFactory.make_label("LVL %d" % GameStateManager.player_level, 18, Color("#9BB0C6"), true)
+	_lvl_lbl = UIStyleFactory.make_label(LocalizationManager.tf("lvl_fmt", [GameStateManager.player_level]), 18, Color("#9BB0C6"), true)
 	_lvl_lbl.position = Vector2(118, 56)
 	_lvl_lbl.size = Vector2(180, 28)
 	top_bar.add_child(_lvl_lbl)
@@ -980,7 +1040,7 @@ func _build_ui() -> void:
 	season_lbl.size = Vector2(276, 32)
 	rank_card.add_child(season_lbl)
 
-	_tier_lbl = UIStyleFactory.make_label(GameStateManager.rank_tier.replace(" ", "\n"), 13, Color("#FFD54F"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	_tier_lbl = UIStyleFactory.make_label(LocalizationManager.localize_tier(GameStateManager.rank_tier, true), 13, Color("#FFD54F"), true, HORIZONTAL_ALIGNMENT_CENTER)
 	_tier_lbl.position = Vector2(12, 88)
 	_tier_lbl.size = Vector2(138, 48)
 	rank_card.add_child(_tier_lbl)
@@ -1020,7 +1080,7 @@ func _build_ui() -> void:
 	bot_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vs_ai_btn.add_child(bot_icon)
 
-	var bot_lbl := UIStyleFactory.make_label("VS AI", 17, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var bot_lbl := UIStyleFactory.make_label(LocalizationManager.t("vs_ai"), 17, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
 	bot_lbl.position = Vector2(8, 86)
 	bot_lbl.size = Vector2(164, 30)
 	bot_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1047,7 +1107,7 @@ func _build_ui() -> void:
 	swords.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	duel_btn.add_child(swords)
 
-	var duel_lbl := UIStyleFactory.make_label("DUEL", 29, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var duel_lbl := UIStyleFactory.make_label(LocalizationManager.t("duel"), 29, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
 	duel_lbl.position = Vector2(82, 42)
 	duel_lbl.size = Vector2(196, 52)
 	duel_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1065,7 +1125,7 @@ func _build_ui() -> void:
 		Color.WHITE,
 		14
 	)
-	priv_btn.pressed.connect(func() -> void: _show_coming_soon("PRIVATE ROOM"))
+	priv_btn.pressed.connect(func() -> void: _show_coming_soon(LocalizationManager.t("private_room")))
 	dock.add_child(priv_btn)
 
 	var key_tex := TextureRect.new()
@@ -1078,7 +1138,7 @@ func _build_ui() -> void:
 	key_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	priv_btn.add_child(key_tex)
 
-	var priv_lbl := UIStyleFactory.make_label("PRIVATE\nROOM", 15, Color("#F0F4FA"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	var priv_lbl := UIStyleFactory.make_label(LocalizationManager.t("private_room_btn"), 15, Color("#F0F4FA"), true, HORIZONTAL_ALIGNMENT_CENTER)
 	priv_lbl.position = Vector2(8, 72)
 	priv_lbl.size = Vector2(164, 48)
 	priv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1098,10 +1158,10 @@ func _build_ui() -> void:
 	add_child(nav_top_line)
 
 	var tabs := [
-		{"label": "STATS", "icon": ICON_TAB_STATS, "active": false, "action": _show_stats_modal},
-		{"label": "DUEL", "icon": ICON_TAB_DUEL, "active": true, "action": _start_ranked_duel},
-		{"label": "RANKS", "icon": ICON_TAB_RANKS, "active": false, "action": _show_ranks_modal},
-		{"label": "SHOP", "icon": ICON_LOCK, "active": false, "action": func() -> void: _show_coming_soon("SHOP")},
+		{"label": LocalizationManager.t("stats"), "icon": ICON_TAB_STATS, "active": false, "action": _show_stats_modal},
+		{"label": LocalizationManager.t("duel"), "icon": ICON_TAB_DUEL, "active": true, "action": _start_ranked_duel},
+		{"label": LocalizationManager.t("ranks"), "icon": ICON_TAB_RANKS, "active": false, "action": _show_ranks_modal},
+		{"label": LocalizationManager.t("shop"), "icon": ICON_LOCK, "active": false, "action": func() -> void: _show_coming_soon(LocalizationManager.t("shop"))},
 	]
 	var tab_w := 192.0
 	for i in range(tabs.size()):

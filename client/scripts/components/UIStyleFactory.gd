@@ -3,6 +3,7 @@ extends RefCounted
 
 const FONT_PIXEL_PATH := "res://assets/fonts/PressStart2P-Regular.ttf"
 const FONT_MONO_PATH := "res://assets/fonts/JetBrainsMono-Regular.ttf"
+const FONT_CJK_PATH := "res://assets/fonts/CJKFallback.ttf"
 
 const COL_VOID := Color("#070A12")
 const COL_PANEL := Color("#101724")
@@ -27,17 +28,49 @@ const COL_DARK_TEXT := Color("#061014")
 
 static var _font_pixel: Font = null
 static var _font_mono: Font = null
+static var _font_cjk_fallbacks: Array[Font] = []
+
+
+static func _cjk_fallbacks() -> Array[Font]:
+	if _font_cjk_fallbacks.is_empty():
+		if ResourceLoader.exists(FONT_CJK_PATH):
+			var cjk := load(FONT_CJK_PATH) as Font
+			if cjk != null:
+				_font_cjk_fallbacks.append(cjk)
+		var sys := SystemFont.new()
+		sys.font_names = PackedStringArray([
+			"PingFang SC",
+			"PingFang TC",
+			"Hiragino Sans GB",
+			"Microsoft YaHei",
+			"Microsoft JhengHei",
+			"Noto Sans CJK SC",
+			"Noto Sans CJK TC",
+			"sans-serif",
+		])
+		_font_cjk_fallbacks.append(sys)
+	return _font_cjk_fallbacks
+
+
+static func _with_cjk_fallback(base_path: String) -> Font:
+	var base := load(base_path) as Font
+	if base == null:
+		return null
+	var fv := FontVariation.new()
+	fv.base_font = base
+	fv.fallbacks = _cjk_fallbacks()
+	return fv
 
 
 static func pixel_font() -> Font:
 	if _font_pixel == null:
-		_font_pixel = load(FONT_PIXEL_PATH) as Font
+		_font_pixel = _with_cjk_fallback(FONT_PIXEL_PATH)
 	return _font_pixel
 
 
 static func mono_font() -> Font:
 	if _font_mono == null:
-		_font_mono = load(FONT_MONO_PATH) as Font
+		_font_mono = _with_cjk_fallback(FONT_MONO_PATH)
 	return _font_mono
 
 
@@ -119,6 +152,13 @@ static func neon_outline_button(
 	return sb
 
 
+static func _has_cjk(text: String) -> bool:
+	for i in range(text.length()):
+		if text.unicode_at(i) >= 0x2E80:
+			return true
+	return false
+
+
 static func apply_arcade_button(
 	btn: Button,
 	normal: StyleBoxFlat,
@@ -136,8 +176,9 @@ static func apply_arcade_button(
 	btn.add_theme_color_override("font_hover_color", text_col)
 	btn.add_theme_color_override("font_pressed_color", text_col)
 	btn.add_theme_color_override("font_focus_color", text_col)
-	btn.add_theme_font_override("font", pixel_font() if use_pixel_font else mono_font())
-	btn.add_theme_font_size_override("font_size", font_size)
+	var use_cjk := use_pixel_font and _has_cjk(btn.text)
+	btn.add_theme_font_override("font", mono_font() if (use_cjk or not use_pixel_font) else pixel_font())
+	btn.add_theme_font_size_override("font_size", font_size + 4 if use_cjk else font_size)
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
@@ -152,8 +193,9 @@ static func make_label(
 	lbl.text = text
 	lbl.horizontal_alignment = align
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_override("font", pixel_font() if use_pixel else mono_font())
-	lbl.add_theme_font_size_override("font_size", size)
+	var use_cjk := use_pixel and _has_cjk(text)
+	lbl.add_theme_font_override("font", mono_font() if (use_cjk or not use_pixel) else pixel_font())
+	lbl.add_theme_font_size_override("font_size", size + 4 if use_cjk else size)
 	lbl.add_theme_color_override("font_color", color)
 	return lbl
 

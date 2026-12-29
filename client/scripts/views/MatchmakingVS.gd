@@ -137,7 +137,7 @@ func _process(delta: float) -> void:
 			_bar.progress = clampf(_countdown / 5.0, 0.08, 1.0)
 			_bar.queue_redraw()
 		if _bar_lbl != null:
-			_bar_lbl.text = "PREPARING CHARTS...  %d" % secs
+			_bar_lbl.text = LocalizationManager.tf("preparing_charts_fmt", [secs])
 		if _ring != null:
 			_ring.value_text = str(secs)
 			_ring.queue_redraw()
@@ -149,11 +149,11 @@ func _process(delta: float) -> void:
 			_bar.queue_redraw()
 		if _bar_lbl != null:
 			if _p1_ready and not _p2_ready:
-				_bar_lbl.text = "WAITING FOR RIVAL..."
+				_bar_lbl.text = LocalizationManager.t("waiting_for_rival")
 			elif not _p1_ready and _p2_ready:
-				_bar_lbl.text = "RIVAL IS READY! TAP READY"
+				_bar_lbl.text = LocalizationManager.t("rival_ready_tap")
 			else:
-				_bar_lbl.text = "TAP READY TO START"
+				_bar_lbl.text = LocalizationManager.t("tap_ready_start")
 		if _ring != null:
 			_ring.value_text = "✓" if (_p1_ready and _p2_ready) else "!"
 			_ring.queue_redraw()
@@ -164,7 +164,7 @@ func _update_opponent_button() -> void:
 		return
 	_p2_status_btn.disabled = true
 	if _p2_ready:
-		_p2_status_btn.text = "READY"
+		_p2_status_btn.text = LocalizationManager.t("ready")
 		UIStyleFactory.apply_arcade_button(
 			_p2_status_btn,
 			UIStyleFactory.solid_arcade_button(Color("#00E676"), Color("#008F48"), Color("#006A35"), 12, 8, 0.5),
@@ -174,7 +174,7 @@ func _update_opponent_button() -> void:
 			18
 		)
 	else:
-		_p2_status_btn.text = "NOT READY"
+		_p2_status_btn.text = LocalizationManager.t("not_ready")
 		UIStyleFactory.apply_arcade_button(
 			_p2_status_btn,
 			UIStyleFactory.solid_arcade_button(Color("#253042"), Color("#161E2C"), Color("#111722"), 12, 6, 0.25),
@@ -218,7 +218,7 @@ func _on_ready_pressed() -> void:
 	_p1_ready = true
 	ChiptuneAudioManager.play_turn_ready()
 	if _p1_ready_btn != null:
-		_p1_ready_btn.text = "READY!"
+		_p1_ready_btn.text = LocalizationManager.t("ready_exclaim")
 		_p1_ready_btn.disabled = true
 	if not GameStateManager.match_id.is_empty() and not GameStateManager.is_practice_match:
 		NetworkManager.mark_ready(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
@@ -264,12 +264,12 @@ func _build_ui() -> void:
 	)
 	add_child(banner)
 
-	var match_lbl := UIStyleFactory.make_label("MATCH", 42, Color("#FFD95A"), true, HORIZONTAL_ALIGNMENT_RIGHT)
+	var match_lbl := UIStyleFactory.make_label(LocalizationManager.t("match_word"), 42, Color("#FFD95A"), true, HORIZONTAL_ALIGNMENT_RIGHT)
 	match_lbl.position = Vector2(20, 8)
 	match_lbl.size = Vector2(292, 98)
 	banner.add_child(match_lbl)
 
-	var found_lbl := UIStyleFactory.make_label("FOUND!", 42, Color("#56F8FF"), true, HORIZONTAL_ALIGNMENT_LEFT)
+	var found_lbl := UIStyleFactory.make_label(LocalizationManager.t("found_word"), 42, Color("#56F8FF"), true, HORIZONTAL_ALIGNMENT_LEFT)
 	found_lbl.position = Vector2(332, 8)
 	found_lbl.size = Vector2(292, 98)
 	banner.add_child(found_lbl)
@@ -280,7 +280,7 @@ func _build_ui() -> void:
 		Vector2(448, 46)
 	)
 	add_child(arena_pill)
-	var arena_lbl := UIStyleFactory.make_label("ARENA: " + GameStateManager.arena_name, 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var arena_lbl := UIStyleFactory.make_label(LocalizationManager.tf("arena_fmt", [LocalizationManager.localize_tier(GameStateManager.arena_name, false)]), 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	arena_lbl.position = Vector2(8, 2)
 	arena_lbl.size = Vector2(432, 42)
 	arena_pill.add_child(arena_lbl)
@@ -306,7 +306,7 @@ func _build_ui() -> void:
 	p1_av.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	p1_av_frame.add_child(p1_av)
 
-	var p1_tag := UIStyleFactory.make_label("PLAYER 1", 16, Color("#56F5FF"), false)
+	var p1_tag := UIStyleFactory.make_label(LocalizationManager.t("player_1"), 16, Color("#56F5FF"), false)
 	p1_tag.position = Vector2(220, 42)
 	p1_tag.size = Vector2(220, 26)
 	p1_card.add_child(p1_tag)
@@ -338,7 +338,7 @@ func _build_ui() -> void:
 	_p1_ready_btn = Button.new()
 	_p1_ready_btn.position = Vector2(38, 226)
 	_p1_ready_btn.size = Vector2(236, 76)
-	_p1_ready_btn.text = "READY"
+	_p1_ready_btn.text = LocalizationManager.t("ready")
 	UIStyleFactory.apply_arcade_button(
 		_p1_ready_btn,
 		UIStyleFactory.solid_arcade_button(Color("#00E676"), Color("#008F48"), Color("#006A35"), 12, 8, 0.5),
@@ -435,7 +435,7 @@ func _build_ui() -> void:
 	_bar.size = Vector2(560, 62)
 	add_child(_bar)
 
-	_bar_lbl = UIStyleFactory.make_label("PREPARING CHARTS...  5", 19, Color.WHITE, false, HORIZONTAL_ALIGNMENT_CENTER)
+	_bar_lbl = UIStyleFactory.make_label(LocalizationManager.tf("preparing_charts_fmt", [5]), 19, Color.WHITE, false, HORIZONTAL_ALIGNMENT_CENTER)
 	_bar_lbl.position = Vector2(62, 1260)
 	_bar_lbl.size = Vector2(548, 62)
 	add_child(_bar_lbl)

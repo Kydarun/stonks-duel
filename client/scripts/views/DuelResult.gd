@@ -115,7 +115,7 @@ func _build_ui() -> void:
 	bg.size = Vector2(768, 1376)
 	add_child(bg)
 
-	var banner_text := "VICTORY!" if p1_won else "DEFEAT"
+	var banner_text := LocalizationManager.t("victory_banner") if p1_won else LocalizationManager.t("defeat_banner")
 	var banner_col := Color("#FFE175") if p1_won else Color("#FF6B8A")
 	var banner_glow := Color(1.0, 0.72, 0.15, 0.35) if p1_won else Color(1.0, 0.16, 0.36, 0.35)
 
@@ -285,21 +285,21 @@ func _build_ui() -> void:
 
 	var rows := [
 		{
-			"title": "ROI",
+			"title": LocalizationManager.t("roi"),
 			"p1": "%+.1f%%" % float(data["p1_roi"]),
 			"p2": "%+.1f%%" % float(data["p2_roi"]),
 			"p1_win": bool(data["p1_roi_win"]),
 			"y": 28,
 		},
 		{
-			"title": "MAX DRAWDOWN",
+			"title": LocalizationManager.t("max_drawdown"),
 			"p1": "%.1f%%" % float(data["p1_dd"]),
 			"p2": "%.1f%%" % float(data["p2_dd"]),
 			"p1_win": bool(data["p1_dd_win"]),
 			"y": 172,
 		},
 		{
-			"title": "SHARPE RATIO",
+			"title": LocalizationManager.t("sharpe_ratio"),
 			"p1": "%.2f" % float(data["p1_sharpe"]),
 			"p2": "%.2f" % float(data["p2_sharpe"]),
 			"p1_win": bool(data["p1_sharpe_win"]),
@@ -370,12 +370,12 @@ func _build_ui() -> void:
 			cr_r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			box_r.add_child(cr_r)
 
-	var rew_lbl := UIStyleFactory.make_label("REWARDS:", 18, Color.WHITE, true)
+	var rew_lbl := UIStyleFactory.make_label(LocalizationManager.t("rewards"), 18, Color.WHITE, true)
 	rew_lbl.position = Vector2(46, 1034)
 	rew_lbl.size = Vector2(180, 32)
 	add_child(rew_lbl)
 
-	var rew_val := UIStyleFactory.make_label("+%d XP | +%d COINS" % [int(data["reward_xp"]), int(data["reward_coins"])], 18, Color("#F5C35C"), true)
+	var rew_val := UIStyleFactory.make_label(LocalizationManager.tf("rewards_fmt", [int(data["reward_xp"]), int(data["reward_coins"])]), 18, Color("#F5C35C"), true)
 	rew_val.position = Vector2(218, 1034)
 	rew_val.size = Vector2(480, 32)
 	add_child(rew_val)
@@ -386,7 +386,7 @@ func _build_ui() -> void:
 	xp_bar.size = Vector2(618, 40)
 	add_child(xp_bar)
 
-	var xp_lbl := UIStyleFactory.make_label("LVL %d: %d%%" % [GameStateManager.player_level, GameStateManager.player_xp_pct], 18, Color("#0E1726"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	var xp_lbl := UIStyleFactory.make_label(LocalizationManager.tf("lvl_pct_fmt", [GameStateManager.player_level, GameStateManager.player_xp_pct]), 18, Color("#0E1726"), true, HORIZONTAL_ALIGNMENT_CENTER)
 	xp_lbl.position = Vector2(46, 1084)
 	xp_lbl.size = Vector2(560, 40)
 	add_child(xp_lbl)
@@ -421,7 +421,7 @@ func _build_ui() -> void:
 	bolt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play_btn.add_child(bolt)
 
-	var play_lbl := UIStyleFactory.make_label("PLAY\nAGAIN", 28, Color("#6BF7A8"), true, HORIZONTAL_ALIGNMENT_CENTER)
+	var play_lbl := UIStyleFactory.make_label(LocalizationManager.t("play_again_btn"), 28, Color("#6BF7A8"), true, HORIZONTAL_ALIGNMENT_CENTER)
 	play_lbl.position = Vector2(104, 14)
 	play_lbl.size = Vector2(262, 92)
 	play_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -430,7 +430,7 @@ func _build_ui() -> void:
 	var lobby_btn := Button.new()
 	lobby_btn.position = Vector2(468, 1176)
 	lobby_btn.size = Vector2(258, 128)
-	lobby_btn.text = "LOBBY"
+	lobby_btn.text = LocalizationManager.t("lobby")
 	UIStyleFactory.apply_arcade_button(
 		lobby_btn,
 		UIStyleFactory.solid_arcade_button(Color("#2D4A5B"), Color("#182B36"), Color("#1C3442"), 16, 10, 0.45),

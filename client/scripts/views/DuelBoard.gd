@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 		_top_bar.update_telemetry(
 			GameStateManager.p1_nav,
 			GameStateManager.p2_nav,
-			"TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns],
+			LocalizationManager.tf("phase_turn_fmt", [GameStateManager.current_turn, GameStateManager.max_turns]),
 			"00:%02d" % secs
 		)
 	if _turn_timer <= 0.0:
@@ -79,7 +79,7 @@ func _on_trade(side: String) -> void:
 	var res := GameStateManager.execute_local_trade(side)
 	if not bool(res.get("ok", false)):
 		ChiptuneAudioManager.play_click()
-		_flash_toast(str(res.get("reason", "Order failed")), Color("#FF6B8A"))
+		_flash_toast(str(res.get("reason", LocalizationManager.t("order_failed"))), Color("#FF6B8A"))
 		return
 	var sym := str(GameStateManager.assets_state[GameStateManager.active_asset_index]["short_label"])
 	var executed_type := str(res.get("type", side))
@@ -123,7 +123,7 @@ func _on_lock_turn() -> void:
 					_locking = false
 					_refresh_ui()
 				else:
-					_flash_toast("WAITING FOR RIVAL...", Color("#FFD54F"))
+					_flash_toast(LocalizationManager.t("waiting_rival"), Color("#FFD54F"))
 					_turn_poll_timer.start()
 			else:
 				_advance_offline()
@@ -151,7 +151,7 @@ func _poll_for_turn_advance() -> void:
 			_turn_timer = 30.0
 			_last_tick_sec = 6
 			_locking = false
-			_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
+			_flash_toast(LocalizationManager.tf("phase_turn_fmt", [GameStateManager.current_turn, GameStateManager.max_turns]), Color("#56F8FF"))
 			_refresh_ui()
 	)
 
@@ -164,7 +164,7 @@ func _advance_offline() -> void:
 	_turn_timer = 30.0
 	_last_tick_sec = 6
 	_locking = false
-	_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
+	_flash_toast(LocalizationManager.tf("phase_turn_fmt", [GameStateManager.current_turn, GameStateManager.max_turns]), Color("#56F8FF"))
 	_refresh_ui()
 
 
@@ -207,7 +207,7 @@ func _show_match_ended_and_proceed() -> void:
 	overlay.add_child(banner)
 
 	var turn_lbl := UIStyleFactory.make_label(
-		"FINAL TURN %d/%d" % [GameStateManager.max_turns, GameStateManager.max_turns],
+		LocalizationManager.tf("final_turn_fmt", [GameStateManager.max_turns, GameStateManager.max_turns]),
 		18,
 		Color("#56F8FF"),
 		false,
@@ -217,17 +217,17 @@ func _show_match_ended_and_proceed() -> void:
 	turn_lbl.size = Vector2(560, 32)
 	banner.add_child(turn_lbl)
 
-	var title_lbl := UIStyleFactory.make_label("MATCH COMPLETE!", 28, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var title_lbl := UIStyleFactory.make_label(LocalizationManager.t("match_complete"), 28, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
 	title_lbl.position = Vector2(20, 82)
 	title_lbl.size = Vector2(560, 48)
 	banner.add_child(title_lbl)
 
-	var verdict_lbl := UIStyleFactory.make_label("VICTORY!" if p1_won else "DEFEAT", 38, accent, true, HORIZONTAL_ALIGNMENT_CENTER)
+	var verdict_lbl := UIStyleFactory.make_label(LocalizationManager.t("victory_banner") if p1_won else LocalizationManager.t("defeat_banner"), 38, accent, true, HORIZONTAL_ALIGNMENT_CENTER)
 	verdict_lbl.position = Vector2(20, 146)
 	verdict_lbl.size = Vector2(560, 62)
 	banner.add_child(verdict_lbl)
 
-	var sub_lbl := UIStyleFactory.make_label("Calculating final scorecard...", 18, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	var sub_lbl := UIStyleFactory.make_label(LocalizationManager.t("calculating_scorecard"), 18, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	sub_lbl.position = Vector2(20, 222)
 	sub_lbl.size = Vector2(560, 34)
 	banner.add_child(sub_lbl)
@@ -282,7 +282,7 @@ func _build_ui() -> void:
 	add_child(bg)
 
 	_top_bar = DuelTopBar.new()
-	_top_bar.phase_text = "TURN 1/%d" % GameStateManager.max_turns
+	_top_bar.phase_text = LocalizationManager.tf("phase_turn_fmt", [GameStateManager.current_turn, GameStateManager.max_turns])
 	_top_bar.timer_text = "00:30"
 	_top_bar.size = Vector2(768, 200)
 	add_child(_top_bar)
@@ -298,7 +298,7 @@ func _build_ui() -> void:
 	_left_peek_title.position = Vector2(78, 26)
 	_left_peek_title.size = Vector2(120, 32)
 	_left_peek_card.add_child(_left_peek_title)
-	var lpeek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var lpeek_sub := UIStyleFactory.make_label(LocalizationManager.t("asset_label"), 16, Color("#8899B0"), false, HORIZONTAL_ALIGNMENT_RIGHT)
 	lpeek_sub.position = Vector2(96, 62)
 	lpeek_sub.size = Vector2(100, 24)
 	_left_peek_card.add_child(lpeek_sub)
@@ -334,7 +334,7 @@ func _build_ui() -> void:
 	_right_peek_title.position = Vector2(22, 26)
 	_right_peek_title.size = Vector2(120, 32)
 	_right_peek_card.add_child(_right_peek_title)
-	var peek_sub := UIStyleFactory.make_label("ASSET", 16, Color("#8899B0"), false)
+	var peek_sub := UIStyleFactory.make_label(LocalizationManager.t("asset_label"), 16, Color("#8899B0"), false)
 	peek_sub.position = Vector2(24, 62)
 	peek_sub.size = Vector2(100, 24)
 	_right_peek_card.add_child(peek_sub)
@@ -386,12 +386,12 @@ func _build_ui() -> void:
 	_signal_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_signal_pill.add_child(_signal_lbl)
 
-	var p_hdr := UIStyleFactory.make_label("PRICE", 17, Color("#DCE6F5"), false)
+	var p_hdr := UIStyleFactory.make_label(LocalizationManager.t("price"), 17, Color("#DCE6F5"), false)
 	p_hdr.position = Vector2(26, 86)
 	p_hdr.size = Vector2(120, 24)
 	card.add_child(p_hdr)
 
-	var chg_hdr := UIStyleFactory.make_label("24H CHG", 17, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var chg_hdr := UIStyleFactory.make_label(LocalizationManager.t("chg_24h"), 17, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
 	chg_hdr.position = Vector2(316, 86)
 	chg_hdr.size = Vector2(146, 24)
 	card.add_child(chg_hdr)
@@ -417,7 +417,7 @@ func _build_ui() -> void:
 	_price_bot_lbl.size = Vector2(290, 40)
 	card.add_child(_price_bot_lbl)
 
-	var chg_bot_hdr := UIStyleFactory.make_label("24H CHG", 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
+	var chg_bot_hdr := UIStyleFactory.make_label(LocalizationManager.t("chg_24h"), 16, Color("#DCE6F5"), false, HORIZONTAL_ALIGNMENT_RIGHT)
 	chg_bot_hdr.position = Vector2(316, 514)
 	chg_bot_hdr.size = Vector2(146, 24)
 	card.add_child(chg_bot_hdr)
@@ -485,7 +485,7 @@ func _build_ui() -> void:
 		btn.add_child(v_lbl)
 		_chip_val_labels.append(v_lbl)
 
-	var alloc_hdr := UIStyleFactory.make_label("CAPITAL ALLOCATION", 21, Color.WHITE, true)
+	var alloc_hdr := UIStyleFactory.make_label(LocalizationManager.t("capital_allocation"), 21, Color.WHITE, true)
 	alloc_hdr.position = Vector2(48, 1006)
 	alloc_hdr.size = Vector2(560, 34)
 	add_child(alloc_hdr)
@@ -499,7 +499,7 @@ func _build_ui() -> void:
 	var buy_btn := Button.new()
 	buy_btn.position = Vector2(44, 1184)
 	buy_btn.size = Vector2(214, 128)
-	buy_btn.text = "LONG/\nBUY"
+	buy_btn.text = LocalizationManager.t("buy_btn")
 	UIStyleFactory.apply_arcade_button(
 		buy_btn,
 		UIStyleFactory.neon_outline_button(Color("#082D1F"), Color("#00F07A"), 14, 10, 0.65),
@@ -514,7 +514,7 @@ func _build_ui() -> void:
 	var sell_btn := Button.new()
 	sell_btn.position = Vector2(278, 1184)
 	sell_btn.size = Vector2(214, 128)
-	sell_btn.text = "SHORT/\nSELL"
+	sell_btn.text = LocalizationManager.t("short_btn")
 	UIStyleFactory.apply_arcade_button(
 		sell_btn,
 		UIStyleFactory.neon_outline_button(Color("#320E19"), Color("#FF2A5E"), 14, 10, 0.65),
@@ -529,7 +529,7 @@ func _build_ui() -> void:
 	var lock_btn := Button.new()
 	lock_btn.position = Vector2(512, 1184)
 	lock_btn.size = Vector2(212, 128)
-	lock_btn.text = "LOCK\nTURN"
+	lock_btn.text = LocalizationManager.t("lock_turn_btn")
 	UIStyleFactory.apply_arcade_button(
 		lock_btn,
 		UIStyleFactory.neon_outline_button(Color("#2F220B"), Color("#F5B841"), 14, 10, 0.65),
@@ -596,7 +596,7 @@ func _refresh_ui() -> void:
 	var idx := GameStateManager.active_asset_index
 	var asset := GameStateManager.assets_state[idx]
 	var total := GameStateManager.assets_state.size()
-	_title_lbl.text = "%s - ASSET %d/%d" % [asset["pair"], idx + 1, total]
+	_title_lbl.text = LocalizationManager.tf("asset_title_fmt", [asset["pair"], idx + 1, total])
 
 	var has_left := idx > 0
 	_left_peek_card.visible = has_left
@@ -646,7 +646,7 @@ func _refresh_ui() -> void:
 		var border := Color("#4A5D76")
 		var bg := Color("#161D2C")
 		var txt := Color("#8B9BB0")
-		var val_str := "FLAT"
+		var val_str := LocalizationManager.t("pos_flat")
 		if apnl > 0.0:
 			border = Color("#4AF5FF") if i == idx else Color("#00E676")
 			bg = Color("#0D262B") if i == idx else Color("#0C261D")
@@ -660,7 +660,7 @@ func _refresh_ui() -> void:
 		elif absf(float(a["position_qty"])) > 0.00001:
 			border = Color("#4AF5FF") if i == idx else Color("#567090")
 			txt = Color("#56F8FF")
-			val_str = "LONG" if float(a["position_qty"]) > 0.0 else "SHORT"
+			val_str = LocalizationManager.t("pos_long") if float(a["position_qty"]) > 0.0 else LocalizationManager.t("pos_short")
 		UIStyleFactory.apply_arcade_button(
 			_chip_buttons[i],
 			UIStyleFactory.neon_outline_button(bg, border, 10, 5, 0.50 if i == idx else 0.30),
@@ -712,31 +712,31 @@ func _update_indicator_signal(idx: int) -> void:
 			losses += absf(diff)
 	var rsi := 100.0 if losses < 0.0001 else (100.0 - (100.0 / (1.0 + gains / losses)))
 
-	var sig_text := "SMA: ABOVE ↑" if cur >= sma else "SMA: BELOW ↓"
+	var sig_text := LocalizationManager.t("sig_sma_above") if cur >= sma else LocalizationManager.t("sig_sma_below")
 	var col := Color("#00E676") if cur >= sma else Color("#FF4A6E")
 	var bg := Color("#0A2C1E") if cur >= sma else Color("#32101B")
 	if rsi >= 70.0:
-		sig_text = "RSI: OVERBOUGHT (%d)" % int(round(rsi))
+		sig_text = LocalizationManager.tf("sig_rsi_overbought_fmt", [int(round(rsi))])
 		col = Color("#FF6B8A")
 		bg = Color("#32101B")
 	elif rsi <= 30.0:
-		sig_text = "RSI: OVERSOLD (%d)" % int(round(rsi))
+		sig_text = LocalizationManager.tf("sig_rsi_oversold_fmt", [int(round(rsi))])
 		col = Color("#56F59C")
 		bg = Color("#0A2C1E")
 	elif stddev > 0.0001 and cur >= bb_upper * 0.995:
-		sig_text = "BB: UPPER BAND"
+		sig_text = LocalizationManager.t("sig_bb_upper")
 		col = Color("#FFD54F")
 		bg = Color("#2E220B")
 	elif stddev > 0.0001 and cur <= bb_lower * 1.005:
-		sig_text = "BB: LOWER BAND"
+		sig_text = LocalizationManager.t("sig_bb_lower")
 		col = Color("#56F8FF")
 		bg = Color("#0E2A33")
 	elif cur > float(s[maxi(0, end_idx - 2)]) and cur >= sma:
-		sig_text = "MACD: BULLISH ↑"
+		sig_text = LocalizationManager.t("sig_macd_bull")
 		col = Color("#56F59C")
 		bg = Color("#0A2C1E")
 	elif cur < float(s[maxi(0, end_idx - 2)]) and cur < sma:
-		sig_text = "MACD: BEARISH ↓"
+		sig_text = LocalizationManager.t("sig_macd_bear")
 		col = Color("#FF6B8A")
 		bg = Color("#32101B")
 
