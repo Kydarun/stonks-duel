@@ -137,6 +137,34 @@
 
   <script src="$GODOT_URL"></script>
   <script>
+    (function () {
+      const OrigAC = window.AudioContext || window.webkitAudioContext;
+      if (!OrigAC) return;
+      const contexts = [];
+      window.__audioContexts = contexts;
+      function WrappedAC(opts) {
+        const ctx = opts !== undefined ? new OrigAC(opts) : new OrigAC();
+        contexts.push(ctx);
+        return ctx;
+      }
+      WrappedAC.prototype = OrigAC.prototype;
+      Object.setPrototypeOf(WrappedAC, OrigAC);
+      window.AudioContext = WrappedAC;
+      if (window.webkitAudioContext) {
+        window.webkitAudioContext = WrappedAC;
+      }
+      function unlockAudio() {
+        for (const ctx of contexts) {
+          if (ctx && ctx.state === 'suspended') {
+            ctx.resume().catch(function () {});
+          }
+        }
+      }
+      ['pointerdown', 'touchstart', 'mousedown', 'keydown', 'click'].forEach(function (ev) {
+        window.addEventListener(ev, unlockAudio, { capture: true, passive: true });
+      });
+    })();
+
     const GODOT_CONFIG = $GODOT_CONFIG;
     const engine = new Engine(GODOT_CONFIG);
     const statusEl = document.getElementById('status');
@@ -148,11 +176,9 @@
     function setProgress(current, total) {
       if (total > 0) {
         const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
-        const curMb = (current / (1024 * 1024)).toFixed(1);
-        const totMb = (total / (1024 * 1024)).toFixed(1);
         barEl.style.width = Math.max(4, pct) + '%';
         pctEl.textContent = pct + '%';
-        labelEl.textContent = 'LOADING ' + curMb + ' / ' + totMb + ' MB';
+        labelEl.textContent = 'LOADING...';
       } else {
         labelEl.textContent = 'INITIALIZING...';
       }

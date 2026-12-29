@@ -118,15 +118,16 @@ func _make_bgm_player(path: String, volume_db: float) -> AudioStreamPlayer:
 
 func _load_looping_stream(path: String) -> AudioStream:
 	if not ResourceLoader.exists(path):
+		push_warning("ChiptuneAudioManager: missing BGM " + path)
 		return null
 	var res := ResourceLoader.load(path)
 	if res is AudioStreamWAV:
 		var wav := res.duplicate() as AudioStreamWAV
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0
-		var bytes_per_sample := 2 if wav.format == AudioStreamWAV.FORMAT_16_BITS else 1
-		var channels := 2 if wav.stereo else 1
-		wav.loop_end = int(wav.data.size() / (bytes_per_sample * channels))
+		var length_sec := wav.get_length()
+		if length_sec > 0.0 and wav.mix_rate > 0:
+			wav.loop_end = int(round(length_sec * float(wav.mix_rate)))
 		return wav
 	return res as AudioStream
 
@@ -136,6 +137,8 @@ func _init_sfx_pool() -> void:
 		var path: String = SFX_PATHS[key]
 		if ResourceLoader.exists(path):
 			_sfx_streams[key] = ResourceLoader.load(path)
+		else:
+			push_warning("ChiptuneAudioManager: missing SFX " + path)
 
 	for _i in range(SFX_POOL_SIZE):
 		var p := AudioStreamPlayer.new()
