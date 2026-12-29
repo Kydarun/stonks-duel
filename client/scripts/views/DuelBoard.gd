@@ -10,6 +10,7 @@ var _pnl_badge_lbl: Label
 var _signal_pill: Panel
 var _signal_lbl: Label
 var _timer_lbl: Label
+var _cash_lbl: Label
 var _turn_toast: Label
 var _match_ended: bool = false
 var _chart: ChartRenderer2D
@@ -491,8 +492,19 @@ func _build_ui() -> void:
 
 	var alloc_hdr := UIStyleFactory.make_label(LocalizationManager.t("capital_allocation"), 21, Color.WHITE, true)
 	alloc_hdr.position = Vector2(48, 1006)
-	alloc_hdr.size = Vector2(560, 34)
+	alloc_hdr.size = Vector2(360, 34)
 	add_child(alloc_hdr)
+
+	_cash_lbl = UIStyleFactory.make_label(
+		LocalizationManager.tf("cash_fmt", [UIStyleFactory.format_money(GameStateManager.p1_cash, false)]),
+		16,
+		Color("#56F8FF"),
+		false,
+		HORIZONTAL_ALIGNMENT_RIGHT
+	)
+	_cash_lbl.position = Vector2(410, 1006)
+	_cash_lbl.size = Vector2(310, 34)
+	add_child(_cash_lbl)
 
 	_slider = SteppedSlider.new()
 	_slider.position = Vector2(36, 1052)
@@ -637,10 +649,20 @@ func _refresh_ui() -> void:
 
 	var pnl := float(asset["pnl"])
 	var active_qty := float(asset["position_qty"])
+	var has_cash := GameStateManager.p1_cash >= 1.0
+	if _cash_lbl != null:
+		_cash_lbl.text = LocalizationManager.tf("cash_fmt", [UIStyleFactory.format_money(GameStateManager.p1_cash, false)])
+		_cash_lbl.add_theme_color_override("font_color", Color("#56F8FF") if has_cash else Color("#FF6B8A"))
 	if _buy_btn != null:
-		_buy_btn.text = LocalizationManager.t("cover_close_btn") if active_qty < -0.00001 else LocalizationManager.t("buy_btn")
+		var is_covering := active_qty < -0.00001
+		_buy_btn.text = LocalizationManager.t("cover_close_btn") if is_covering else LocalizationManager.t("buy_btn")
+		_buy_btn.disabled = (not is_covering) and (not has_cash)
+		_buy_btn.modulate = Color(1, 1, 1, 0.42) if _buy_btn.disabled else Color(1, 1, 1, 1.0)
 	if _sell_btn != null:
-		_sell_btn.text = LocalizationManager.t("sell_close_btn") if active_qty > 0.00001 else LocalizationManager.t("short_btn")
+		var is_selling := active_qty > 0.00001
+		_sell_btn.text = LocalizationManager.t("sell_close_btn") if is_selling else LocalizationManager.t("short_btn")
+		_sell_btn.disabled = (not is_selling) and (not has_cash)
+		_sell_btn.modulate = Color(1, 1, 1, 0.42) if _sell_btn.disabled else Color(1, 1, 1, 1.0)
 	_pnl_badge_lbl.text = ("+" + UIStyleFactory.format_money(pnl, false)) if pnl > 0.0 else UIStyleFactory.format_money(pnl, false)
 	_update_indicator_signal(idx)
 	if idx < GameStateManager.sim_candles.size():
