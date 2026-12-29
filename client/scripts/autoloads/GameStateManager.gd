@@ -375,8 +375,8 @@ func apply_match_payload(payload: Dictionary) -> void:
 			else:
 				opponent_player_id = str(p.get("id", ""))
 				p2_cash = float(p.get("current_cash", p2_cash))
-				p2_nav = p2_cash
 				p2_roi = float(p.get("roi", p2_roi))
+				p2_nav = maxf(0.01, STARTING_CASH * (1.0 + p2_roi / 100.0))
 				p2_max_drawdown = float(p.get("max_drawdown", p2_max_drawdown))
 				p2_sharpe = float(p.get("sharpe", p2_sharpe))
 				var opp_charts: Variant = p.get("drawn_charts", null)
