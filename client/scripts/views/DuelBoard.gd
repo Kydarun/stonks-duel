@@ -40,6 +40,7 @@ var _turn_poll_timer: Timer
 
 
 func _ready() -> void:
+	GameStateManager.active_asset_index = 0
 	_build_ui()
 	ChiptuneAudioManager.play_duel_bgm(GameStateManager.current_turn >= GameStateManager.max_turns - 4)
 	GameStateManager.asset_selected.connect(func(_i: int) -> void: _refresh_ui())
