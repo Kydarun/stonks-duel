@@ -121,7 +121,7 @@ func _load_looping_stream(path: String) -> AudioStream:
 		push_warning("ChiptuneAudioManager: missing BGM " + path)
 		return null
 	var res := ResourceLoader.load(path)
-	if res is AudioStreamWAV:
+	if res is AudioStreamWAV and (res as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_DISABLED:
 		var wav := res.duplicate() as AudioStreamWAV
 		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		wav.loop_begin = 0

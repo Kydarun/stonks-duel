@@ -370,6 +370,7 @@ func _show_queue_modal() -> void:
 
 
 func _show_coming_soon(feature: String) -> void:
+	ChiptuneAudioManager.play_click()
 	var panel := _make_modal(feature, 320.0)
 	var msg := UIStyleFactory.make_label(LocalizationManager.t("coming_soon"), 19, Color("#FFD54F"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	msg.position = Vector2(30, 118)
@@ -379,6 +380,7 @@ func _show_coming_soon(feature: String) -> void:
 
 
 func _show_stats_modal() -> void:
+	ChiptuneAudioManager.play_click()
 	var panel := _make_modal(LocalizationManager.t("stats_title"), 620.0)
 	var loading := UIStyleFactory.make_label(LocalizationManager.t("stats_loading"), 17, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	loading.position = Vector2(30, 110)
@@ -424,6 +426,7 @@ func _show_stats_modal() -> void:
 
 
 func _show_ranks_modal() -> void:
+	ChiptuneAudioManager.play_click()
 	var panel := _make_modal(LocalizationManager.t("ranks_title"), 620.0)
 	var loading := UIStyleFactory.make_label(LocalizationManager.t("ranks_loading"), 17, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
 	loading.position = Vector2(30, 110)
@@ -469,6 +472,7 @@ func _show_ranks_modal() -> void:
 
 
 func _show_profile_modal() -> void:
+	ChiptuneAudioManager.play_click()
 	var panel := _make_modal(LocalizationManager.t("profile_title"), 560.0)
 	_selected_avatar = GameStateManager.player_avatar
 
@@ -622,6 +626,7 @@ func _show_profile_modal() -> void:
 
 
 func _show_settings_modal() -> void:
+	ChiptuneAudioManager.play_click()
 	var panel := _make_modal(LocalizationManager.t("settings_title"), 610.0)
 	var status_txt := LocalizationManager.t("online") if GameStateManager.backend_online else LocalizationManager.t("offline")
 	var status_col := Color("#6BF7A8") if GameStateManager.backend_online else Color("#FFD54F")
