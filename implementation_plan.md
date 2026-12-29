@@ -22,10 +22,12 @@ erDiagram
         string name
         string email
         string google_id "Nullable unique Google subject ID"
-        string avatar
+        string avatar "avatar_bull_runner or avatar_bear_raider"
         int coins "Default: 0 (admin seeded with 2450)"
         int gems "Default: 0 (admin seeded with 120)"
         int trophies "Default: 0 (admin seeded with 1250)"
+        int level "Default: 1 (admin seeded with 4)"
+        int xp "Default: 0 (admin seeded with 85)"
         boolean is_guest "True for auto-provisioned guest sessions"
         timestamp created_at
     }
@@ -222,7 +224,7 @@ Winning at least 2 of 3 categories awards $+25$ ranking points (trophies); losin
 | `POST` | `/api/auth/register` | `AuthController@register` | Registers via email and password; upgrades an active guest session in place when a guest Bearer token is sent |
 | `POST` | `/api/auth/login` | `AuthController@login` | Authenticates with email and password and issues a Sanctum Bearer token |
 | `POST` | `/api/auth/google` | `AuthController@google` | Verifies a Google ID token; links to an existing account or upgrades an active guest session in place |
-| `GET` | `/api/config` | `ConfigController@config` | Retrieves duel volatility threshold and turn limits |
+| `GET` | `/api/config` | `ConfigController@config` | Retrieves duel volatility threshold, turn limits, `google_auth_enabled`, and `google_client_id` |
 | `GET` | `/api/duel-templates` | `ConfigController@templates` | Lists pre-seeded valid trajectory templates |
 | `GET` | `/api/leaderboard` | `LeaderboardController@index` | Retrieves global ranked leaderboard (top 50) |
 
@@ -231,11 +233,12 @@ Winning at least 2 of 3 categories awards $+25$ ranking points (trophies); losin
 | Method | URI | Controller Action | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/auth/logout` | `AuthController@logout` | Revokes the caller's current Sanctum Bearer token |
-| `GET` | `/api/me` | `UserController@me` | Retrieves authenticated user profile, wallet balances (coins, gems, trophies), arena tier, and `is_guest` |
+| `GET` | `/api/me` | `UserController@me` | Retrieves authenticated user profile, wallet balances (coins, gems, trophies), level, xp, avatar, arena tier, and `is_guest` |
+| `PATCH` | `/api/me` | `UserController@update` | Updates authenticated player's display `name` (`min:2\|max:32`) and/or `avatar` (`avatar_bull_runner`, `avatar_bear_raider`) |
 | `GET` | `/api/user/matches` | `UserController@matches` | Retrieves paginated match history for authenticated user |
 | `POST` | `/api/matchmaking/join` | `MatchmakingController@join` | Enters PvP matchmaking queue; returns `QUEUED` or `MATCH_FOUND` with `match_id` and `arena` |
 | `POST` | `/api/matchmaking/cancel` | `MatchmakingController@cancel` | Leaves PvP matchmaking queue |
-| `GET` | `/api/matchmaking/status` | `MatchmakingController@status` | Queries whether user is currently waiting in queue (`is_queued`) |
+| `GET` | `/api/matchmaking/status` | `MatchmakingController@status` | Queries matchmaking status (`MATCH_FOUND` with cached `match_id` & `arena`, `QUEUED`, or `IDLE`) |
 | `POST` | `/api/matches/practice` | `MatchController@practice` | Creates a practice match against an AI bot |
 | `GET` | `/api/matches/{match}` | `MatchController@show` | Fetches match state, arena, instruments, player telemetry, positions, and scorecard |
 | `POST` | `/api/matches/{match}/ready` | `MatchController@ready` | Marks player ready in pre-match lobby; dispatches `MatchPlayerReady` & `MatchStarting` |
