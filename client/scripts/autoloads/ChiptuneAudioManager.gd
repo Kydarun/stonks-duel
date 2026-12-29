@@ -76,7 +76,6 @@ func _input(event: InputEvent) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__unlockAudio && window.__unlockAudio();")
 	_audio_unlocked = true
-	print("ChiptuneAudioManager: unlocked on gesture, pending=", _pending_bgm, " buses=", AudioServer.bus_count)
 	if _pending_bgm == "lobby":
 		_pending_bgm = ""
 		play_lobby_bgm()

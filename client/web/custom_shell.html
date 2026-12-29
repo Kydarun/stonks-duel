@@ -115,6 +115,30 @@
       text-align: center;
       color: #8B9BB0;
     }
+    #tap-to-play {
+      display: none;
+      width: 100%;
+      margin-top: 2px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 2px solid #00F07A;
+      background: linear-gradient(180deg, #0E422E 0%, #07281B 100%);
+      color: #6BF7A8;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(0, 240, 122, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      animation: pulse-play 1.4s ease-in-out infinite;
+    }
+    #tap-to-play:active {
+      transform: translateY(1px);
+    }
+    @keyframes pulse-play {
+      0%, 100% { box-shadow: 0 0 14px rgba(0, 240, 122, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+      50% { box-shadow: 0 0 26px rgba(0, 240, 122, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+    }
   </style>
   $GODOT_HEAD_INCLUDE
 </head>
@@ -123,13 +147,14 @@
 
   <div id="status">
     <div class="loader-wrap">
-      <div class="loader-meta">
+      <div class="loader-meta" id="loader-meta">
         <span id="status-label">LOADING ARENA...</span>
         <span id="status-pct">0%</span>
       </div>
-      <div class="bar-track">
+      <div class="bar-track" id="bar-track">
         <div id="status-bar"></div>
       </div>
+      <button id="tap-to-play" type="button">TAP TO PLAY</button>
       <div id="status-notice"></div>
       <div id="status-version">__APP_VERSION__</div>
     </div>
@@ -183,6 +208,10 @@
     const pctEl = document.getElementById('status-pct');
     const labelEl = document.getElementById('status-label');
     const noticeEl = document.getElementById('status-notice');
+    const loaderMetaEl = document.getElementById('loader-meta');
+    const barTrackEl = document.getElementById('bar-track');
+    const playBtnEl = document.getElementById('tap-to-play');
+    const canvasEl = document.getElementById('canvas');
 
     function setProgress(current, total) {
       if (total > 0) {
@@ -203,10 +232,25 @@
       barEl.style.width = '100%';
       pctEl.textContent = '100%';
       labelEl.textContent = 'READY!';
-      setTimeout(() => {
+      loaderMetaEl.style.display = 'none';
+      barTrackEl.style.display = 'none';
+      playBtnEl.style.display = 'block';
+      statusEl.style.cursor = 'pointer';
+      let dismissed = false;
+      function enterGame() {
+        if (dismissed) return;
+        dismissed = true;
+        if (window.__unlockAudio) {
+          window.__unlockAudio();
+        }
         statusEl.classList.add('hidden');
+        if (canvasEl && typeof canvasEl.focus === 'function') {
+          canvasEl.focus();
+        }
         setTimeout(() => statusEl.remove(), 500);
-      }, 150);
+      }
+      playBtnEl.addEventListener('click', enterGame);
+      statusEl.addEventListener('click', enterGame);
     }, (err) => {
       noticeEl.textContent = err && err.message ? err.message : String(err);
       labelEl.textContent = 'LOAD ERROR';
