@@ -562,13 +562,17 @@ func execute_local_trade(side: String) -> Dictionary:
 	var old_qty := float(asset["position_qty"])
 	var order_type := side
 	var qty := 0.0
+	var realized_pnl := 0.0
+	var has_realized := false
 
 	if side == "BUY":
 		if old_qty < -0.00001:
 			order_type = "COVER"
 			qty = absf(old_qty) * alloc
 			var entry := float(asset["avg_entry"])
-			p1_cash += qty * (entry - price)
+			realized_pnl = qty * (entry - price)
+			has_realized = true
+			p1_cash += realized_pnl
 			var new_qty := old_qty + qty
 			if absf(new_qty) <= 0.00001:
 				asset["position_qty"] = 0.0
@@ -591,6 +595,9 @@ func execute_local_trade(side: String) -> Dictionary:
 		if old_qty > 0.00001:
 			order_type = "SELL"
 			qty = old_qty * alloc
+			var entry := float(asset["avg_entry"])
+			realized_pnl = qty * (price - entry)
+			has_realized = true
 			p1_cash += qty * price
 			var new_qty := old_qty - qty
 			if absf(new_qty) <= 0.00001:
@@ -599,7 +606,7 @@ func execute_local_trade(side: String) -> Dictionary:
 				asset["pnl"] = 0.0
 			else:
 				asset["position_qty"] = new_qty
-				asset["pnl"] = new_qty * (price - float(asset["avg_entry"]))
+				asset["pnl"] = new_qty * (price - entry)
 		else:
 			var notional := maxf(p1_cash, 0.0) * alloc
 			if notional < 1.0:
@@ -618,6 +625,8 @@ func execute_local_trade(side: String) -> Dictionary:
 		"type": order_type,
 		"quantity": qty,
 		"price": price,
+		"realized_pnl": realized_pnl,
+		"has_realized": has_realized,
 	}
 
 

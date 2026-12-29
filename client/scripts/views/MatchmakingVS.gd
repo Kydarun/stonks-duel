@@ -15,6 +15,10 @@ var _bar: CountdownBar
 var _bar_lbl: Label
 var _ring: CountdownRing
 var _p1_ready_btn: Button
+var _p2_status_btn: Button
+var _p1_ready: bool = false
+var _p2_ready: bool = false
+var _ready_poll_timer: Timer
 
 
 class DiagonalCardP1 extends Control:
@@ -107,36 +111,117 @@ func _pick_asset_icon(asset: Dictionary) -> Texture2D:
 
 
 func _ready() -> void:
+	_p2_ready = GameStateManager.is_practice_match
 	_build_ui()
+	_update_opponent_button()
+	_ready_poll_timer = Timer.new()
+	_ready_poll_timer.wait_time = 1.2
+	_ready_poll_timer.timeout.connect(_poll_match_ready)
+	add_child(_ready_poll_timer)
+	if not GameStateManager.is_practice_match and not GameStateManager.match_id.is_empty():
+		_ready_poll_timer.start()
 
 
 func _process(delta: float) -> void:
 	if _transitioned:
 		return
-	_countdown = maxf(0.0, _countdown - delta)
-	var secs := int(ceil(_countdown))
-	if _bar != null:
-		_bar.progress = clampf(_countdown / 5.0, 0.08, 1.0)
-		_bar.queue_redraw()
-	if _bar_lbl != null:
-		_bar_lbl.text = "PREPARING CHARTS...  %d" % secs
-	if _ring != null:
-		_ring.value_text = str(secs)
-		_ring.queue_redraw()
-	if _countdown <= 0.0:
-		_proceed_to_prep()
+	if GameStateManager.is_practice_match or GameStateManager.match_id.is_empty():
+		_countdown = maxf(0.0, _countdown - delta)
+		var secs := int(ceil(_countdown))
+		if _bar != null:
+			_bar.progress = clampf(_countdown / 5.0, 0.08, 1.0)
+			_bar.queue_redraw()
+		if _bar_lbl != null:
+			_bar_lbl.text = "PREPARING CHARTS...  %d" % secs
+		if _ring != null:
+			_ring.value_text = str(secs)
+			_ring.queue_redraw()
+		if _countdown <= 0.0:
+			_proceed_to_prep()
+	else:
+		if _bar != null:
+			_bar.progress = 1.0 if (_p1_ready and _p2_ready) else (0.55 if (_p1_ready or _p2_ready) else 0.25)
+			_bar.queue_redraw()
+		if _bar_lbl != null:
+			if _p1_ready and not _p2_ready:
+				_bar_lbl.text = "WAITING FOR RIVAL..."
+			elif not _p1_ready and _p2_ready:
+				_bar_lbl.text = "RIVAL IS READY! TAP READY"
+			else:
+				_bar_lbl.text = "TAP READY TO START"
+		if _ring != null:
+			_ring.value_text = "✓" if (_p1_ready and _p2_ready) else "!"
+			_ring.queue_redraw()
+
+
+func _update_opponent_button() -> void:
+	if _p2_status_btn == null:
+		return
+	_p2_status_btn.disabled = true
+	if _p2_ready:
+		_p2_status_btn.text = "READY"
+		UIStyleFactory.apply_arcade_button(
+			_p2_status_btn,
+			UIStyleFactory.solid_arcade_button(Color("#00E676"), Color("#008F48"), Color("#006A35"), 12, 8, 0.5),
+			UIStyleFactory.solid_arcade_button(Color("#00E676"), Color("#008F48"), Color("#006A35"), 12, 8, 0.5),
+			UIStyleFactory.solid_arcade_button(Color("#00E676"), Color("#008F48"), Color("#006A35"), 12, 8, 0.5),
+			Color("#061C12"),
+			18
+		)
+	else:
+		_p2_status_btn.text = "NOT READY"
+		UIStyleFactory.apply_arcade_button(
+			_p2_status_btn,
+			UIStyleFactory.solid_arcade_button(Color("#253042"), Color("#161E2C"), Color("#111722"), 12, 6, 0.25),
+			UIStyleFactory.solid_arcade_button(Color("#253042"), Color("#161E2C"), Color("#111722"), 12, 6, 0.25),
+			UIStyleFactory.solid_arcade_button(Color("#253042"), Color("#161E2C"), Color("#111722"), 12, 6, 0.25),
+			Color("#90A4AE"),
+			15
+		)
+	_p2_status_btn.add_theme_stylebox_override("disabled", _p2_status_btn.get_theme_stylebox("normal"))
+	_p2_status_btn.add_theme_color_override("font_disabled_color", Color("#061C12") if _p2_ready else Color("#90A4AE"))
+
+
+func _poll_match_ready() -> void:
+	if _transitioned or GameStateManager.match_id.is_empty():
+		_ready_poll_timer.stop()
+		return
+	NetworkManager.fetch_match(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
+		if not ok:
+			return
+		var data: Dictionary = payload.get("data", payload)
+		if str(data.get("status", "")) == "PREPARATION":
+			_p2_ready = true
+			_update_opponent_button()
+			_proceed_to_prep()
+			return
+		var players: Variant = data.get("players", [])
+		if players is Array:
+			for p in players:
+				if p is Dictionary and str(p.get("id", "")) != GameStateManager.human_player_id:
+					_p2_ready = bool(p.get("is_turn_ready", false))
+					_update_opponent_button()
+	)
 
 
 func _on_ready_pressed() -> void:
+	if _p1_ready:
+		return
+	_p1_ready = true
 	ChiptuneAudioManager.play_click()
 	if _p1_ready_btn != null:
 		_p1_ready_btn.text = "READY!"
 		_p1_ready_btn.disabled = true
-	if not GameStateManager.match_id.is_empty():
-		NetworkManager.mark_ready(GameStateManager.match_id, func(_ok: bool, _code: int, _payload: Dictionary) -> void:
-			_proceed_to_prep()
+	if not GameStateManager.match_id.is_empty() and not GameStateManager.is_practice_match:
+		NetworkManager.mark_ready(GameStateManager.match_id, func(ok: bool, _code: int, payload: Dictionary) -> void:
+			if ok and str(payload.get("status", "")) == "PREPARATION":
+				_p2_ready = true
+				_update_opponent_button()
+				_proceed_to_prep()
 		)
 	else:
+		if not GameStateManager.match_id.is_empty():
+			NetworkManager.mark_ready(GameStateManager.match_id)
 		_proceed_to_prep()
 
 
@@ -144,6 +229,8 @@ func _proceed_to_prep() -> void:
 	if _transitioned:
 		return
 	_transitioned = true
+	if _ready_poll_timer != null:
+		_ready_poll_timer.stop()
 	GameStateManager.go_to_screen(3)
 
 
@@ -281,20 +368,12 @@ func _build_ui() -> void:
 	p2_name.size = Vector2(320, 34)
 	p2_card.add_child(p2_name)
 
-	var p2_ready := Button.new()
-	p2_ready.position = Vector2(138, 270)
-	p2_ready.size = Vector2(218, 74)
-	p2_ready.text = "READY"
-	UIStyleFactory.apply_arcade_button(
-		p2_ready,
-		UIStyleFactory.solid_arcade_button(Color("#00E676"), Color("#008F48"), Color("#006A35"), 12, 8, 0.5),
-		UIStyleFactory.solid_arcade_button(Color("#00C464"), Color("#006A35"), Color("#004A25"), 12, 3, 0.25),
-		UIStyleFactory.solid_arcade_button(Color("#1AF288"), Color("#00A452"), Color("#006A35"), 12, 8, 0.65),
-		Color("#061C12"),
-		20
-	)
-	p2_ready.pressed.connect(_on_ready_pressed)
-	p2_card.add_child(p2_ready)
+	_p2_status_btn = Button.new()
+	_p2_status_btn.position = Vector2(138, 270)
+	_p2_status_btn.size = Vector2(218, 74)
+	_p2_status_btn.disabled = true
+	_p2_status_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p2_card.add_child(_p2_status_btn)
 
 	var p2_trophy_pill := UIStyleFactory.make_panel(
 		UIStyleFactory.panel_box(Color("#121A24"), Color("#D9A84E"), 2, 22, Color(0, 0, 0, 0.45), 6, Vector2(0, 2)),

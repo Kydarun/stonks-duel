@@ -80,6 +80,8 @@ func _on_trade(side: String) -> void:
 	var executed_type := str(res.get("type", side))
 	var toast_col := Color("#77F7B5") if (executed_type == "BUY" or executed_type == "COVER") else Color("#FF6B8A")
 	_flash_toast("%s %s (%d%%)" % [executed_type, sym, GameStateManager.allocation_percent], toast_col)
+	if bool(res.get("has_realized", false)):
+		_spawn_realized_pnl_popup(float(res.get("realized_pnl", 0.0)))
 	if not GameStateManager.match_id.is_empty() and not str(res.get("instrument_id", "")).is_empty():
 		NetworkManager.execute_trade(
 			GameStateManager.match_id,
@@ -228,6 +230,31 @@ func _flash_toast(msg: String, col: Color) -> void:
 		if _turn_toast != null:
 			_turn_toast.visible = false
 	)
+
+
+func _spawn_realized_pnl_popup(amount: float) -> void:
+	var is_profit := amount >= 0.0
+	var prefix := "+" if is_profit else ""
+	var lbl := UIStyleFactory.make_label(
+		prefix + UIStyleFactory.format_money(amount, false),
+		22,
+		Color("#56F59C") if is_profit else Color("#FF5B7A"),
+		false,
+		HORIZONTAL_ALIGNMENT_LEFT
+	)
+	lbl.position = Vector2(26, 192)
+	lbl.size = Vector2(200, 34)
+	lbl.pivot_offset = Vector2(60, 17)
+	lbl.scale = Vector2(0.75, 0.75)
+	lbl.z_index = 20
+	add_child(lbl)
+
+	var tw := create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(lbl, "scale", Vector2(1.12, 1.12), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "position:y", 148.0, 1.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(lbl, "modulate:a", 0.0, 1.35).set_delay(0.25)
+	tw.chain().tween_callback(lbl.queue_free)
 
 
 func _build_ui() -> void:
