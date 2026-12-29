@@ -651,7 +651,7 @@ func _refresh_ui() -> void:
 	var active_qty := float(asset["position_qty"])
 	var has_cash := GameStateManager.p1_cash >= 1.0
 	if _cash_lbl != null:
-		_cash_lbl.text = LocalizationManager.tf("cash_fmt", [UIStyleFactory.format_money(GameStateManager.p1_cash, false)])
+		_cash_lbl.text = LocalizationManager.tf("cash_fmt", [UIStyleFactory.format_money(GameStateManager.p1_cash, false)]) if has_cash else LocalizationManager.t("insufficient_funds")
 		_cash_lbl.add_theme_color_override("font_color", Color("#56F8FF") if has_cash else Color("#FF6B8A"))
 	if _buy_btn != null:
 		var is_covering := active_qty < -0.00001

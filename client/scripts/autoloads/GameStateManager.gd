@@ -581,7 +581,7 @@ func execute_local_trade(side: String) -> Dictionary:
 			var entry := float(asset["avg_entry"])
 			realized_pnl = qty * (entry - price)
 			has_realized = true
-			p1_cash += realized_pnl
+			p1_cash += qty * entry + realized_pnl
 			if close_ratio >= 0.9999 or absf(old_qty + qty) <= 0.00001:
 				asset["position_qty"] = 0.0
 				asset["position_pct"] = 0
@@ -627,6 +627,7 @@ func execute_local_trade(side: String) -> Dictionary:
 			if notional < 1.0:
 				return {"ok": false, "reason": "Insufficient cash"}
 			qty = notional / price
+			p1_cash -= notional
 			var new_qty := old_qty - qty
 			asset["position_qty"] = new_qty
 			asset["position_pct"] = mini(100, old_pct + allocation_percent)
@@ -696,7 +697,7 @@ func _recompute_nav() -> void:
 		if qty > 0.0:
 			equity += qty * price
 		elif qty < 0.0:
-			equity += absf(qty) * (entry - price)
+			equity += absf(qty) * entry + absf(qty) * (entry - price)
 	p1_nav = maxf(0.01, equity)
 	p1_peak_nav = maxf(p1_peak_nav, p1_nav)
 	p1_roi = ((p1_nav - STARTING_CASH) / STARTING_CASH) * 100.0
