@@ -7,8 +7,11 @@ var _price_bot_lbl: Label
 var _chg_top_lbl: Label
 var _chg_bot_lbl: Label
 var _pnl_badge_lbl: Label
+var _signal_pill: Panel
+var _signal_lbl: Label
 var _timer_lbl: Label
 var _turn_toast: Label
+var _match_ended: bool = false
 var _chart: ChartRenderer2D
 var _slider: SteppedSlider
 var _chip_buttons: Array[Button] = []
@@ -99,7 +102,7 @@ func _on_lock_turn() -> void:
 				GameStateManager.apply_match_payload(payload)
 				var data: Dictionary = payload.get("data", payload)
 				if str(data.get("status", "")) == "COMPLETED":
-					GameStateManager.go_to_screen(5)
+					_show_match_ended_and_proceed()
 					return
 				if GameStateManager.current_turn > _locked_turn_number:
 					_turn_timer = 30.0
@@ -129,7 +132,7 @@ func _poll_for_turn_advance() -> void:
 			_turn_poll_timer.stop()
 			GameStateManager.apply_match_payload(payload)
 			if server_status == "COMPLETED":
-				GameStateManager.go_to_screen(5)
+				_show_match_ended_and_proceed()
 				return
 			_turn_timer = 30.0
 			_locking = false
@@ -141,12 +144,77 @@ func _poll_for_turn_advance() -> void:
 func _advance_offline() -> void:
 	var finished := GameStateManager.advance_local_turn()
 	if finished:
-		GameStateManager.go_to_screen(5)
+		_show_match_ended_and_proceed()
 		return
 	_turn_timer = 30.0
 	_locking = false
 	_flash_toast("TURN %d/%d" % [GameStateManager.current_turn, GameStateManager.max_turns], Color("#56F8FF"))
 	_refresh_ui()
+
+
+func _show_match_ended_and_proceed() -> void:
+	if _match_ended:
+		return
+	_match_ended = true
+	_locking = true
+	_turn_poll_timer.stop()
+	_refresh_ui()
+
+	var sc := GameStateManager.last_scorecard
+	if sc.is_empty():
+		sc = GameStateManager.build_scorecard()
+	var hid := GameStateManager.human_player_id
+	var p1_won := bool(sc.get("p1_overall_win", true))
+	if not sc.has("p1_pts"):
+		p1_won = (str(sc.get("winner_id", "")) == hid) if not hid.is_empty() else (GameStateManager.p1_roi >= GameStateManager.p2_roi)
+
+	var overlay := Control.new()
+	overlay.size = Vector2(768, 1376)
+	add_child(overlay)
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.02, 0.04, 0.09, 0.78)
+	backdrop.size = Vector2(768, 1376)
+	overlay.add_child(backdrop)
+
+	var accent := Color("#FFD54F") if p1_won else Color("#FF3B66")
+	var banner := UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0C1322"), accent, 4, 22, 0.75, 20),
+		Vector2(84, 520),
+		Vector2(600, 290)
+	)
+	overlay.add_child(banner)
+
+	var turn_lbl := UIStyleFactory.make_label(
+		"FINAL TURN %d/%d" % [GameStateManager.max_turns, GameStateManager.max_turns],
+		18,
+		Color("#56F8FF"),
+		false,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	turn_lbl.position = Vector2(20, 34)
+	turn_lbl.size = Vector2(560, 32)
+	banner.add_child(turn_lbl)
+
+	var title_lbl := UIStyleFactory.make_label("MATCH COMPLETE!", 28, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
+	title_lbl.position = Vector2(20, 82)
+	title_lbl.size = Vector2(560, 48)
+	banner.add_child(title_lbl)
+
+	var verdict_lbl := UIStyleFactory.make_label("VICTORY!" if p1_won else "DEFEAT", 38, accent, true, HORIZONTAL_ALIGNMENT_CENTER)
+	verdict_lbl.position = Vector2(20, 146)
+	verdict_lbl.size = Vector2(560, 62)
+	banner.add_child(verdict_lbl)
+
+	var sub_lbl := UIStyleFactory.make_label("Calculating final scorecard...", 18, Color("#9BB0C6"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	sub_lbl.position = Vector2(20, 222)
+	sub_lbl.size = Vector2(560, 34)
+	banner.add_child(sub_lbl)
+
+	var t := get_tree().create_timer(1.8)
+	t.timeout.connect(func() -> void:
+		GameStateManager.go_to_screen(5)
+	)
 
 
 func _flash_toast(msg: String, col: Color) -> void:
@@ -253,9 +321,22 @@ func _build_ui() -> void:
 	add_child(card)
 
 	_title_lbl = UIStyleFactory.make_label("BTC/USD - ASSET 1/4", 19, Color.WHITE, true, HORIZONTAL_ALIGNMENT_CENTER)
-	_title_lbl.position = Vector2(18, 22)
-	_title_lbl.size = Vector2(452, 34)
+	_title_lbl.position = Vector2(18, 18)
+	_title_lbl.size = Vector2(452, 32)
 	card.add_child(_title_lbl)
+
+	_signal_pill = UIStyleFactory.make_panel(
+		UIStyleFactory.glow_card(Color("#0E2A33"), Color("#00E5FF"), 2, 12, 0.45, 6),
+		Vector2(114, 54),
+		Vector2(260, 30)
+	)
+	_signal_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_signal_pill)
+	_signal_lbl = UIStyleFactory.make_label("SMA: BULLISH ↑", 14, Color("#56F8FF"), false, HORIZONTAL_ALIGNMENT_CENTER)
+	_signal_lbl.position = Vector2(6, 1)
+	_signal_lbl.size = Vector2(248, 28)
+	_signal_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_signal_pill.add_child(_signal_lbl)
 
 	var p_hdr := UIStyleFactory.make_label("PRICE", 17, Color("#DCE6F5"), false)
 	p_hdr.position = Vector2(26, 86)
@@ -422,14 +503,14 @@ func _on_card_gui_input(event: InputEvent) -> void:
 			_drag_start_x = event.global_position.x
 		elif _drag_active:
 			_drag_active = false
-			var dx := event.global_position.x - _drag_start_x
+			var dx: float = event.global_position.x - _drag_start_x
 			if dx < -55.0 and GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
 				GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
 			elif dx > 55.0 and GameStateManager.active_asset_index > 0:
 				GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
 			_snap_card_back()
 	elif event is InputEventMouseMotion and _drag_active and _card != null:
-		var dx := event.global_position.x - _drag_start_x
+		var dx: float = event.global_position.x - _drag_start_x
 		_card.position.x = _card_base_x + clampf(dx * 0.45, -75.0, 75.0)
 	elif event is InputEventScreenTouch:
 		if event.pressed:
@@ -437,14 +518,14 @@ func _on_card_gui_input(event: InputEvent) -> void:
 			_drag_start_x = event.position.x
 		elif _drag_active:
 			_drag_active = false
-			var dx := event.position.x - _drag_start_x
+			var dx: float = event.position.x - _drag_start_x
 			if dx < -55.0 and GameStateManager.active_asset_index < GameStateManager.assets_state.size() - 1:
 				GameStateManager.select_asset(GameStateManager.active_asset_index + 1)
 			elif dx > 55.0 and GameStateManager.active_asset_index > 0:
 				GameStateManager.select_asset(GameStateManager.active_asset_index - 1)
 			_snap_card_back()
 	elif event is InputEventScreenDrag and _drag_active and _card != null:
-		var dx := event.position.x - _drag_start_x
+		var dx: float = event.position.x - _drag_start_x
 		_card.position.x = _card_base_x + clampf(dx * 0.45, -75.0, 75.0)
 
 
@@ -496,6 +577,7 @@ func _refresh_ui() -> void:
 
 	var pnl := float(asset["pnl"])
 	_pnl_badge_lbl.text = ("+" + UIStyleFactory.format_money(pnl, false)) if pnl > 0.0 else UIStyleFactory.format_money(pnl, false)
+	_update_indicator_signal(idx)
 	if idx < GameStateManager.sim_candles.size():
 		_chart.set_candles(GameStateManager.sim_candles[idx], pnl)
 	else:
@@ -534,3 +616,74 @@ func _refresh_ui() -> void:
 		)
 		_chip_val_labels[i].text = val_str
 		_chip_val_labels[i].add_theme_color_override("font_color", txt)
+
+
+func _update_indicator_signal(idx: int) -> void:
+	if _signal_pill == null or _signal_lbl == null:
+		return
+	if idx >= GameStateManager.sim_price_series.size():
+		_signal_pill.visible = false
+		return
+	var s: Array = GameStateManager.sim_price_series[idx]
+	var end_idx := mini(GameStateManager.warmup_steps + GameStateManager.current_turn - 1, s.size() - 1)
+	if end_idx < 4:
+		_signal_pill.visible = false
+		return
+	_signal_pill.visible = true
+
+	var cur := float(s[end_idx])
+	var win := mini(5, end_idx + 1)
+	var sum := 0.0
+	for k in range(end_idx - win + 1, end_idx + 1):
+		sum += float(s[k])
+	var sma := sum / float(win)
+
+	var sq := 0.0
+	for k in range(end_idx - win + 1, end_idx + 1):
+		var d := float(s[k]) - sma
+		sq += d * d
+	var stddev := sqrt(sq / float(win))
+	var bb_upper := sma + 2.0 * stddev
+	var bb_lower := sma - 2.0 * stddev
+
+	var gains := 0.0
+	var losses := 0.0
+	for k in range(maxi(1, end_idx - 5), end_idx + 1):
+		var diff := float(s[k]) - float(s[k - 1])
+		if diff >= 0.0:
+			gains += diff
+		else:
+			losses += absf(diff)
+	var rsi := 100.0 if losses < 0.0001 else (100.0 - (100.0 / (1.0 + gains / losses)))
+
+	var sig_text := "SMA: ABOVE ↑" if cur >= sma else "SMA: BELOW ↓"
+	var col := Color("#00E676") if cur >= sma else Color("#FF4A6E")
+	var bg := Color("#0A2C1E") if cur >= sma else Color("#32101B")
+	if rsi >= 70.0:
+		sig_text = "RSI: OVERBOUGHT (%d)" % int(round(rsi))
+		col = Color("#FF6B8A")
+		bg = Color("#32101B")
+	elif rsi <= 30.0:
+		sig_text = "RSI: OVERSOLD (%d)" % int(round(rsi))
+		col = Color("#56F59C")
+		bg = Color("#0A2C1E")
+	elif stddev > 0.0001 and cur >= bb_upper * 0.995:
+		sig_text = "BB: UPPER BAND"
+		col = Color("#FFD54F")
+		bg = Color("#2E220B")
+	elif stddev > 0.0001 and cur <= bb_lower * 1.005:
+		sig_text = "BB: LOWER BAND"
+		col = Color("#56F8FF")
+		bg = Color("#0E2A33")
+	elif cur > float(s[maxi(0, end_idx - 2)]) and cur >= sma:
+		sig_text = "MACD: BULLISH ↑"
+		col = Color("#56F59C")
+		bg = Color("#0A2C1E")
+	elif cur < float(s[maxi(0, end_idx - 2)]) and cur < sma:
+		sig_text = "MACD: BEARISH ↓"
+		col = Color("#FF6B8A")
+		bg = Color("#32101B")
+
+	_signal_pill.add_theme_stylebox_override("panel", UIStyleFactory.glow_card(bg, col, 2, 12, 0.45, 6))
+	_signal_lbl.text = sig_text
+	_signal_lbl.add_theme_color_override("font_color", col)

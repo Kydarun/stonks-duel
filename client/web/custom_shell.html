@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0">
+  <title>$GODOT_PROJECT_NAME</title>
+  <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #canvas {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070A12;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      touch-action: none;
+    }
+    #canvas { display: block; }
+    #status {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      background: #070A12 url("loading_splash.webp") center center / cover no-repeat;
+      z-index: 20;
+      transition: opacity 0.45s ease;
+    }
+    #status.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .loader-wrap {
+      width: min(86vw, 420px);
+      margin-bottom: max(6vh, 36px);
+      padding: 14px 18px 16px;
+      border-radius: 16px;
+      background: rgba(7, 12, 24, 0.82);
+      border: 2px solid #00E5FF;
+      box-shadow: 0 0 22px rgba(0, 229, 255, 0.35), 0 8px 28px rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(4px);
+    }
+    .loader-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #DCE8F6;
+    }
+    #status-pct { color: #56F8FF; }
+    .bar-track {
+      width: 100%;
+      height: 16px;
+      border-radius: 999px;
+      background: #141C2B;
+      border: 2px solid #3C5068;
+      overflow: hidden;
+    }
+    #status-bar {
+      width: 4%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #E040FB 0%, #00E5FF 55%, #00E676 100%);
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.6);
+      transition: width 0.15s ease;
+    }
+    #status-notice {
+      margin-top: 10px;
+      font-size: 12px;
+      text-align: center;
+      color: #FF6B8A;
+      min-height: 16px;
+    }
+  </style>
+  $GODOT_HEAD_INCLUDE
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div id="status">
+    <div class="loader-wrap">
+      <div class="loader-meta">
+        <span id="status-label">LOADING ARENA...</span>
+        <span id="status-pct">0%</span>
+      </div>
+      <div class="bar-track">
+        <div id="status-bar"></div>
+      </div>
+      <div id="status-notice"></div>
+    </div>
+  </div>
+
+  <script src="$GODOT_URL"></script>
+  <script>
+    const GODOT_CONFIG = $GODOT_CONFIG;
+    const engine = new Engine(GODOT_CONFIG);
+    const statusEl = document.getElementById('status');
+    const barEl = document.getElementById('status-bar');
+    const pctEl = document.getElementById('status-pct');
+    const labelEl = document.getElementById('status-label');
+    const noticeEl = document.getElementById('status-notice');
+
+    function setProgress(current, total) {
+      if (total > 0) {
+        const pct = Math.min(100, Math.max(0, Math.round((current / total) * 100)));
+        const curMb = (current / (1024 * 1024)).toFixed(1);
+        const totMb = (total / (1024 * 1024)).toFixed(1);
+        barEl.style.width = Math.max(4, pct) + '%';
+        pctEl.textContent = pct + '%';
+        labelEl.textContent = 'LOADING ' + curMb + ' / ' + totMb + ' MB';
+      } else {
+        labelEl.textContent = 'INITIALIZING...';
+      }
+    }
+
+    engine.startGame({
+      onProgress: function (current, total) {
+        setProgress(current, total);
+      }
+    }).then(() => {
+      barEl.style.width = '100%';
+      pctEl.textContent = '100%';
+      labelEl.textContent = 'READY!';
+      setTimeout(() => {
+        statusEl.classList.add('hidden');
+        setTimeout(() => statusEl.remove(), 500);
+      }, 150);
+    }, (err) => {
+      noticeEl.textContent = err && err.message ? err.message : String(err);
+      labelEl.textContent = 'LOAD ERROR';
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
