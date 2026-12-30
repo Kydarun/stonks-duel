@@ -669,6 +669,15 @@ func _refresh_ui() -> void:
 		_chart.set_candles(GameStateManager.sim_candles[idx], pnl)
 	else:
 		_chart.load_from_anchors(asset["anchors"], pnl)
+	if idx < GameStateManager.sim_price_series.size() and absf(active_qty) > 0.00001:
+		var entry_p := float(asset["avg_entry"])
+		var s: Array = GameStateManager.sim_price_series[idx]
+		var step_cnt := mini(GameStateManager.warmup_steps + GameStateManager.current_turn, s.size())
+		var arrow := " ↑" if price > entry_p else (" ↓" if price < entry_p else "")
+		var entry_lbl := LocalizationManager.tf("entry_fmt", [UIStyleFactory.format_money(entry_p, true)]) + arrow
+		_chart.set_entry_marker(true, entry_p, s, step_cnt, active_qty > 0.0, price, entry_lbl)
+	else:
+		_chart.set_entry_marker(false, 0.0, [], 0, true, 0.0, "")
 	_slider.set_percent(GameStateManager.allocation_percent)
 
 	for i in range(4):

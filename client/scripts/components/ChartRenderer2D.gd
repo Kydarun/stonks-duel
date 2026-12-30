@@ -40,6 +40,32 @@ var _candles: Array[Dictionary] = [
 ]
 
 var _entry_level: float = 0.37
+var _has_entry_marker: bool = false
+var _entry_label_text: String = ""
+var _entry_color: Color = Color("#FFD54F")
+var _current_level: float = -1.0
+
+
+func set_entry_marker(has_position: bool, entry_price: float, series: Array, step_count: int, is_long: bool, current_price: float, label_text: String) -> void:
+	_has_entry_marker = has_position
+	_entry_label_text = label_text
+	if not has_position or series.is_empty():
+		_current_level = -1.0
+		queue_redraw()
+		return
+	var mn := 999999999.0
+	var mx := -999999999.0
+	var upto := mini(step_count, series.size())
+	for i in range(upto):
+		mn = minf(mn, float(series[i]))
+		mx = maxf(mx, float(series[i]))
+	var span := maxf(mx - mn, 0.0001)
+	_entry_level = clampf((entry_price - mn) / span * 0.78 + 0.11, 0.06, 0.94)
+	_current_level = clampf((current_price - mn) / span * 0.78 + 0.11, 0.06, 0.94)
+	var is_profit := (current_price > entry_price) if is_long else (current_price < entry_price)
+	var is_loss := (current_price < entry_price) if is_long else (current_price > entry_price)
+	_entry_color = Color("#00E676") if is_profit else (Color("#FF4A6E") if is_loss else Color("#FFD54F"))
+	queue_redraw()
 
 
 func set_candles(candles: Array, pnl_val: float) -> void:
@@ -145,8 +171,35 @@ func _draw() -> void:
 		var body_h := maxf(absf(y_c - y_o), 4.0)
 		draw_rect(Rect2(Vector2(x_mid - step * 0.27, top_y), Vector2(step * 0.54, body_h)), col)
 
-	# Dashed cyan entry line
-	var dx := 4.0
-	while dx < w:
-		draw_line(Vector2(dx, entry_y), Vector2(minf(dx + 8.0, w), entry_y), accent_color, 3.0)
-		dx += 15.0
+	# Dashed entry line & label
+	if not is_peeking:
+		var line_col := _entry_color if _has_entry_marker else Color(accent_color.r, accent_color.g, accent_color.b, 0.45)
+		var dx := 4.0
+		while dx < w:
+			draw_line(Vector2(dx, entry_y), Vector2(minf(dx + 8.0, w), entry_y), line_col, 3.0 if _has_entry_marker else 2.0)
+			dx += 15.0
+
+		if _has_entry_marker and not _entry_label_text.is_empty():
+			var font := UIStyleFactory.mono_font()
+			var pill_w := maxf(float(_entry_label_text.length()) * 8.4 + 18.0, 96.0)
+			var pill_h := 22.0
+			var pill_y := clampf(entry_y - pill_h - 4.0, 4.0, plot_h - pill_h - 4.0)
+			var pill_rect := Rect2(Vector2(6.0, pill_y), Vector2(minf(pill_w, w - 12.0), pill_h))
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.04, 0.07, 0.13, 0.92)
+			sb.border_color = _entry_color
+			sb.set_border_width_all(1)
+			sb.set_corner_radius_all(6)
+			sb.draw(get_canvas_item(), pill_rect)
+			draw_string(font, Vector2(pill_rect.position.x + 8.0, pill_rect.position.y + 15.5), _entry_label_text, HORIZONTAL_ALIGNMENT_LEFT, pill_rect.size.x - 14.0, 12, _entry_color)
+
+		if _has_entry_marker and _current_level >= 0.0 and count > 0:
+			var cur_x := step * (float(count - 1) + 0.5)
+			var cur_y := plot_h * (1.0 - _current_level)
+			draw_circle(Vector2(cur_x, cur_y), 6.0, Color(_entry_color.r, _entry_color.g, _entry_color.b, 0.35))
+			draw_circle(Vector2(cur_x, cur_y), 3.5, _entry_color)
+	else:
+		var dx := 4.0
+		while dx < w:
+			draw_line(Vector2(dx, entry_y), Vector2(minf(dx + 8.0, w), entry_y), accent_color, 3.0)
+			dx += 15.0
